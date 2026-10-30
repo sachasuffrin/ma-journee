@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Ma journée</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-mode="matin">
+<div id="scene">
+
+  <!-- Écran A : les 10 premières minutes après le réveil -->
+  <main id="focus" class="ecran" hidden>
+    <span id="f-date" class="f-date"></span>
+    <div class="f-centre">
+      <span id="f-heure" class="f-heure"></span>
+      <span id="f-prochain" class="f-prochain"></span>
+      <span id="f-dans" class="f-dans"></span>
+      <p id="f-phrase" class="f-phrase"></p>
+    </div>
+    <div id="f-bas" class="f-bas"></div>
+  </main>
+
+  <!-- Écrans B (matin) et C (soir) : même mise en page, le mode change les couleurs et le contenu -->
+  <main id="journee" class="ecran" hidden>
+    <header class="entete">
+      <span id="j-heure" class="j-heure"></span>
+      <div class="j-salut">
+        <span id="j-date" class="j-date"></span>
+        <span id="j-bonjour" class="j-bonjour"></span>
+      </div>
+      <span id="j-collecte" class="pastille" hidden></span>
+      <div id="j-meteo" class="j-meteo"></div>
+    </header>
+
+    <section class="carte lettre" aria-label="La lettre de Claude">
+      <svg class="ic accent" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+      <p id="j-lettre"></p>
+    </section>
+
+    <section class="carte ligne-temps" aria-label="Ligne du temps">
+      <div id="lt-heures" class="lt-heures"></div>
+      <div id="lt-piste" class="lt-piste"></div>
+    </section>
+
+    <div id="j-cases" class="cases"></div>
+  </main>
+
+  <div id="attente" class="attente">Connexion au serveur…</div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

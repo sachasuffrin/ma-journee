@@ -1,0 +1,128 @@
+/* Ma journée : 1280×720 mis à l'échelle de l'écran. Valeurs reprises des maquettes design/, texte de 20 px minimum. */
+@font-face { font-family: "Outfit"; font-weight: 200; src: url("/polices/outfit-200.ttf") format("truetype"); }
+@font-face { font-family: "Outfit"; font-weight: 300; src: url("/polices/outfit-300.ttf") format("truetype"); }
+@font-face { font-family: "Outfit"; font-weight: 400; src: url("/polices/outfit-400.ttf") format("truetype"); }
+@font-face { font-family: "Outfit"; font-weight: 500; src: url("/polices/outfit-500.ttf") format("truetype"); }
+@font-face { font-family: "Outfit"; font-weight: 600; src: url("/polices/outfit-600.ttf") format("truetype"); }
+@font-face { font-family: "Fraunces"; font-weight: 400; src: url("/polices/fraunces-400.ttf") format("truetype"); }
+
+/* Couleurs du matin (écran B) */
+body {
+  --accent: #F2B45A;
+  --fond: #0E0F12;
+  --carte: #17191F;
+  --module: #201F1A;
+  --pastille: #2B2A22;
+  --trait: #2A2E38;
+  --evenement: #1F222A;
+  --choisi: #C9B88F;
+  --texte: #F3F0EA;
+  --doux: #A3A9B5;
+  --lettre: #E6E2DA;
+  --detail: #C9CDD5;
+}
+/* Couleurs du soir (écran C) : seules les couleurs changent */
+body[data-mode="soir"] {
+  --accent: #B9ADF7;
+  --fond: #0D0D12;
+  --carte: #17171F;
+  --module: #1F1D2A;
+  --pastille: #22202E;
+  --trait: #2A2A36;
+  --evenement: #22222C;
+  --choisi: #ACA6C9;
+  --detail: #C9C4E8;
+}
+body[data-mode="focus"] { --fond: #000000; }
+
+html, body { margin: 0; height: 100%; background: var(--fond); overflow: hidden; cursor: none; }
+body { color: var(--texte); font-family: "Outfit", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+#scene { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+.ecran { position: absolute; inset: 0; box-sizing: border-box; }
+[hidden] { display: none !important; }
+.ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.accent { color: var(--accent); }
+.attente { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; color: var(--doux); }
+
+/* ---------- Écran A ---------- */
+#focus { padding: 48px 72px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; color: #ECE8E0; }
+.f-date { font-size: 22px; color: #9BA1AC; letter-spacing: 0.06em; text-transform: uppercase; }
+.f-centre { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.f-heure { font-size: 150px; font-weight: 200; line-height: 0.9; letter-spacing: -0.02em; }
+.f-prochain { font-size: 34px; font-weight: 400; }
+.f-dans { font-size: 26px; color: var(--accent); }
+.f-phrase { margin: 12px 0 0; font-size: 24px; line-height: 1.45; color: #B9BEC7; max-width: 820px; }
+.f-phrase.discret { font-size: 20px; color: #6F7682; }
+.f-bas { display: flex; gap: 40px; font-size: 21px; color: #9BA1AC; align-items: center; }
+.f-bas span { display: flex; align-items: center; gap: 8px; }
+.f-bas .accent { color: var(--accent); }
+
+/* ---------- Écrans B et C ---------- */
+#journee { padding: 30px 32px; background: var(--fond); display: flex; flex-direction: column; gap: 18px; }
+.entete { height: 72px; display: flex; align-items: center; gap: 28px; flex: none; }
+.j-heure { font-size: 60px; font-weight: 300; line-height: 1; }
+.j-salut { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.j-date { font-size: 20px; color: var(--doux); }
+.j-bonjour { font-size: 30px; font-weight: 600; }
+.pastille { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 18px; border-radius: 999px; background: var(--pastille); color: var(--accent); font-size: 20px; white-space: nowrap; }
+.j-meteo { display: flex; align-items: center; gap: 12px; color: var(--accent); }
+.j-meteo .ic { stroke-width: 1.6; }
+.j-meteo div { display: flex; flex-direction: column; }
+.j-meteo b { font-size: 38px; font-weight: 500; line-height: 1; color: var(--texte); }
+.j-meteo small { font-size: 20px; color: var(--doux); }
+
+.carte { background: var(--carte); border-radius: 20px; box-sizing: border-box; }
+.lettre { padding: 18px 26px; display: flex; gap: 20px; align-items: flex-start; flex: none; max-height: 168px; overflow: hidden; }
+.lettre .ic { margin-top: 4px; }
+.lettre p { margin: 0; font-family: "Fraunces", Georgia, serif; font-size: 24px; line-height: 1.42; color: var(--lettre); }
+.lettre p.discret { font-family: "Outfit", system-ui, sans-serif; font-size: 20px; color: var(--doux); }
+
+.ligne-temps { height: 140px; padding: 14px 24px; display: flex; flex-direction: column; gap: 6px; flex: none; }
+.lt-heures { display: flex; justify-content: space-between; font-size: 20px; color: var(--doux); line-height: 1; }
+.lt-piste { position: relative; flex: 1; }
+.lt-axe { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--trait); }
+.lt-maintenant { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
+.lt-ev { position: absolute; top: 4px; height: 76px; box-sizing: border-box; border-radius: 14px; background: var(--evenement); padding: 6px 12px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.lt-ev span { font-size: 20px; color: var(--doux); white-space: nowrap; }
+.lt-ev span.encours { color: var(--accent); }
+.lt-ev b { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-coucher { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #6E6A8A; }
+/* Sous la ligne, sur une ligne, collé à gauche du trait pointillé : ne chevauche ni l'axe ni les événements. */
+.lt-coucher-txt { position: absolute; top: calc(50% + 10px); width: 300px; text-align: right; white-space: nowrap; font-size: 20px; }
+.lt-coucher-txt span { color: var(--doux); }
+.lt-coucher-txt b { font-weight: 400; color: #C9C4E8; }
+
+.cases { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.cases.deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cases.une { grid-template-columns: minmax(0, 1fr); }
+.case { background: var(--module); border-radius: 20px; padding: 18px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.case.maison { background: var(--carte); gap: 12px; }
+.case h2 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 20px; font-weight: 500; color: var(--accent); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+.case h2 > span { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.case h2 small { display: flex; color: var(--choisi); flex: none; }
+.case.maison h2 { color: var(--doux); }
+.c-corps { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.c-grand, .c-moyen, .c-demain { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.c-grand { font-size: 48px; font-weight: 500; line-height: 1.05; }
+.c-moyen { font-size: 34px; font-weight: 500; line-height: 1.1; }
+.c-sous { font-size: 21px; color: var(--detail); }
+.c-texte { font-size: 20px; color: var(--lettre); line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
+.c-demain { font-size: 40px; font-weight: 500; line-height: 1.05; }
+.c-ligne { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.c-ligne b { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-ligne span { font-size: 20px; color: var(--detail); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-phrase { flex: none; margin-top: auto; font-size: 20px; color: var(--lettre); background: #2A2738; border-radius: 12px; padding: 10px 14px; }
+.m-ligne { display: flex; align-items: center; gap: 12px; font-size: 20px; }
+.case.maison > :not(.m-lecture) { flex: none; }   /* les lignes du haut gardent leur taille, la pochette s'adapte */
+.m-ligne > span:nth-child(2) { flex: 1; }
+.m-val { font-weight: 600; }
+.m-sep { height: 1px; background: var(--trait); }
+/* La pochette prend la place qui reste en bas de la case : 132 px au plus, plus petite si la lettre est longue. */
+.m-lecture { display: flex; align-items: center; gap: 18px; min-height: 0; flex: 1 1 0; overflow: hidden; }
+.m-pochette { height: 100%; max-height: 132px; aspect-ratio: 1 / 1; width: auto; border-radius: 16px; object-fit: cover; flex: none; background: var(--trait); }
+.m-pochette.vide { display: flex; align-items: center; justify-content: center; }
+.m-lecture em { font-style: normal; font-size: 20px; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-lecture > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.m-lecture small { font-size: 20px; color: var(--doux); text-transform: uppercase; letter-spacing: 0.04em; }
+.m-lecture b { font-size: 22px; font-weight: 500; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.m-lecture b.rien { color: var(--doux); }

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Coup d'œil depuis le lit</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F2B45A}a:hover{color:#FFD08A}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; padding: 48px 72px; background: #000000; color: #ECE8E0; font-family: 'Outfit', system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center">
+
+<span style="font-size: 22px; color: #9BA1AC; letter-spacing: 0.06em; text-transform: uppercase">Jeudi 29 octobre</span>
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 18px">
+<span style="font-size: 150px; font-weight: 200; line-height: 0.9; letter-spacing: -0.02em">7:12</span>
+<span style="font-size: 34px; font-weight: 400">Prochain&nbsp;: réunion d'équipe à 10&nbsp;h</span>
+<span style="font-size: 26px; color: {{accent}}">dans 2&nbsp;h&nbsp;48</span>
+<p style="margin: 12px 0 0 0; font-size: 24px; line-height: 1.45; color: #B9BEC7; max-width: 820px">Une seule urgence&nbsp;: répondre au propriétaire avant midi. Prends un manteau, il fait 4°.</p>
+</div>
+
+<div style="display: flex; gap: 40px; font-size: 21px; color: #9BA1AC; align-items: center">
+<span style="display: flex; align-items: center; gap: 8px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.5 3.5 3.5 0 0 0 7 18z"></path></svg>Extérieur 4° · max 9°</span>
+<span style="display: flex; align-items: center; gap: 8px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"></path></svg>Air&nbsp;: bon</span>
+<span style="display: flex; align-items: center; gap: 8px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"></path></svg>Chambre 21° · 45&nbsp;%</span>
+<span style="display: flex; align-items: center; gap: 8px; color: {{accent}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>Recyclage ce soir</span>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F2B45A","options":["#F2B45A","#8DB3FF","#7FD4A0","#F28B82"]},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#F2B45A' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[Unit]
+Description=Ma journée (écran du matin et du soir pour la télé)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sacha
+WorkingDirectory=/home/sacha/ma-journee/app
+# Écoute seulement sur l'adresse du réseau local : ni Internet, ni Tailscale, ni playit.
+ExecStart=/home/sacha/ma-journee/venv/bin/uvicorn majournee.app:app --host 192.168.6.7 --port 8765 --no-access-log
+Restart=on-failure
+RestartSec=10
+# Le service n'a besoin d'écrire que dans ~/ma-journee.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/sacha/ma-journee
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

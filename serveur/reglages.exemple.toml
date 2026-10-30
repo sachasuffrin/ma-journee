@@ -1,0 +1,65 @@
+# Réglages de « Ma journée » (rien de secret ici : les secrets vont dans .env).
+# Copié en ~/ma-journee/reglages.toml sur le serveur au premier déploiement ; modifiez cette copie-là.
+
+prenom = "Sacha"
+fuseau = "America/Toronto"          # Montréal
+
+[collectes]
+# Jours de collecte de votre secteur (voir montreal.ca, « Info-collectes »).
+# Jours : lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche. Laissez [] si vous ne savez pas.
+# Pour une collecte aux deux semaines, ajoutez une date de référence : recyclage_reference = "2026-11-05"
+recyclage = []
+ordures = []
+residus_alimentaires = []
+
+[reveil]
+# Heures de réveil par défaut, utilisées tant que les réglages Home Assistant n'existent pas (étape 5).
+lundi = "07:15"
+mardi = "07:15"
+mercredi = "07:15"
+jeudi = "07:15"
+vendredi = "07:15"
+samedi = "09:00"
+dimanche = "09:00"
+
+[generation]
+avance_matin_min = 30                # génération du matin : X minutes avant l'heure de réveil
+soir = "16:30"                       # génération du soir (régénérée à l'arrivée si elle a plus d'une heure)
+modele = "haiku"                     # haiku (le plus économe), sonnet ou opus
+effort = "low"                       # low (le plus économe), medium, high
+max_par_jour = 16                    # générations Claude par jour au plus (au moins 20 min entre deux)
+
+[sommeil]
+heures = 8.0                         # pour l'heure de coucher conseillée
+marge_avant_reveil_min = 15          # temps pour s'endormir
+
+[trajet]
+mode = "pied"                        # pied, velo ou voiture (Waze ne calcule que la voiture : pour pied et vélo,
+vitesse_kmh = 5                      #   la durée vient de la distance et de cette vitesse)
+marge_depart_min = 10                # partir X minutes avant l'heure d'arrivée calculée
+region = "na"
+# Lieu habituel : utilisé quand le lieu d'un événement n'est qu'un numéro de local (« B-415 »)
+# ou quand le titre contient un sigle de cours (« MTH1101 », « INF1005C »).
+lieu_habituel = "Polytechnique Montréal, 2500 Chemin de Polytechnique, Montréal"
+
+[anniversaires]
+# Si l'agenda « Anniversaires » de Google n'a pas d'adresse iCal, listez-les ici : "Prénom" = "MM-JJ"
+# "Maman" = "03-14"
+
+[entites]
+meteo = "weather.montreal_previsions"
+meteo_temperature = "sensor.montreal_temperature"
+meteo_humidite = "sensor.montreal_humidite"
+meteo_condition = "sensor.montreal_condition_actuelle"
+meteo_cas = "sensor.montreal_cas"                    # cote air santé (extérieur)
+meteo_alertes = "sensor.montreal_alertes"
+personne = "person.sacha_suffrin"
+homepod = "media_player.bedroom_bedroom"
+purificateur = "fan.bedroom_purificateur_d_air"
+imprimante_etat = "sensor.a1mini_0309ca560100279_etat_de_l_impression"
+imprimante_fin = "sensor.a1mini_0309ca560100279_heure_de_fin"
+lumieres = ["light.fado", "light.lauters", "light.ps2026", "light.storsegel", "light.tvarfot", "light.varmblixt"]
+# Capteurs de la chambre : laissez vide tant qu'il n'y en a pas (la page affiche alors l'air extérieur).
+chambre_temperature = ""
+chambre_humidite = ""
+chambre_qualite_air = ""
