@@ -175,12 +175,17 @@
   /* ---------- Ligne du temps ---------- */
   function rendreLigneTemps(d, mode) {
     var debutH = mode === "soir" ? 16 : 7, finH = mode === "soir" ? 24 : 21, pas = 2;
-    var etiquettes = [];
-    for (var h = debutH; h <= finH; h += pas) etiquettes.push("<span>" + (h === 24 ? "minuit" : h + "h") + "</span>");
-    $("lt-heures").innerHTML = etiquettes.join("");
     var maintenant = window.maintenantSimule(), jour = new Date(maintenant); jour.setHours(0, 0, 0, 0);
     var t0 = jour.getTime() + debutH * 3600e3, t1 = jour.getTime() + finH * 3600e3, LARG = 1168;
     function x(t) { return Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) * LARG; }
+    // Chaque étiquette est centrée sur son heure, sur la même échelle que le curseur (la première et la dernière
+    // restent dans le cadre : alignées à gauche et à droite).
+    var etiquettes = [];
+    for (var h = debutH; h <= finH; h += pas) {
+      var cote = h === debutH ? " debut" : h === finH ? " fin" : "";
+      etiquettes.push('<span class="' + cote.trim() + '" style="left:' + x(jour.getTime() + h * 3600e3) + 'px">' + (h === 24 ? "minuit" : h + "h") + "</span>");
+    }
+    $("lt-heures").innerHTML = etiquettes.join("");
     var html = ['<div class="lt-axe"></div>'], droite = -1e9;
     ((d.agenda && d.agenda.aujourdhui) || []).forEach(function (ev) {
       if (ev.journee_entiere) return;

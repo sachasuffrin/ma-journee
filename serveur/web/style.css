@@ -78,7 +78,10 @@ body { color: var(--texte); font-family: "Outfit", system-ui, sans-serif; -webki
 .lettre p.discret { font-family: "Outfit", system-ui, sans-serif; font-size: 20px; color: var(--doux); }
 
 .ligne-temps { height: 140px; padding: 14px 24px; display: flex; flex-direction: column; gap: 6px; flex: none; }
-.lt-heures { display: flex; justify-content: space-between; font-size: 20px; color: var(--doux); line-height: 1; }
+.lt-heures { position: relative; height: 20px; flex: none; font-size: 20px; color: var(--doux); line-height: 1; }
+.lt-heures span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.lt-heures span.debut { transform: none; }
+.lt-heures span.fin { transform: translateX(-100%); }
 .lt-piste { position: relative; flex: 1; }
 .lt-axe { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--trait); }
 .lt-maintenant { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
