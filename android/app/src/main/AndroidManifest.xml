@@ -37,7 +37,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Économiseur d'écran : Ma journée après 15 min sans activité (réglage de la télé). -->
+        <!-- Économiseur d'écran : Ma journée après 30 s sans activité (réglage de la télé). -->
         <service
             android:name=".Reveur"
             android:exported="true"

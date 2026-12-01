@@ -10,8 +10,8 @@ android {
         applicationId 'ca.sacha.majournee'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 3
+        versionName '1.2'
         // Adresse du service Ma journée sur le réseau local (voir serveur/systemd/majournee.service).
         buildConfigField 'String', 'SERVEUR', '"http://192.168.6.7:8765/"'
     }
