@@ -11,29 +11,70 @@ from . import ha
 from .config import JOURS
 
 TELE = "remote.bedroom_tv"
+LECTEUR = "media_player.bedroom_tv_2"   # même télé, par Android TV Remote : ouvre un lien sans toucher à l'alimentation
 ALLUMER = "button.allumer_tele"
 PERSONNE = "person.sacha_suffrin"
 AFFICHEE = "binary_sensor.majournee_affichee"
 COUCHER = "sensor.majournee_heure_de_coucher"
 JOURS_JINJA = "['" + "','".join(JOURS) + "']"
 
-# Entre le réveil d'aujourd'hui et le coucher de ce soir. Avant midi, le capteur de coucher montre encore la nuit
-# précédente : seul le réveil compte alors.
-DANS_LA_JOURNEE = (
+# Le capteur de coucher montre la nuit qui vient : jusqu'à midi, celle qui a commencé hier soir (ou après minuit).
+# La nuit va donc du coucher affiché jusqu'au réveil du jour (avant midi), ou à partir du coucher (après midi).
+_HEURES = (
     "{% set r = states('input_datetime.majournee_reveil_' ~ " + JOURS_JINJA + "[now().weekday()]) %}"
+    "{% set rv = today_at(r) if r not in ['unknown', 'unavailable'] else none %}"
     "{% set c = states('" + COUCHER + "') | as_datetime %}"
-    "{{ r not in ['unknown', 'unavailable'] and now() >= today_at(r) and (now().hour < 12 or c is none or now() < c) }}"
+    "{% set nuit = c is not none and now() >= c and (now().hour >= 12 or rv is none or now() < rv) %}"
 )
-# Après le coucher de ce soir, ou la nuit avant le réveil.
-APRES_LE_COUCHER = (
-    "{% set r = states('input_datetime.majournee_reveil_' ~ " + JOURS_JINJA + "[now().weekday()]) %}"
-    "{% set c = states('" + COUCHER + "') | as_datetime %}"
-    "{{ (now().hour >= 12 and c is not none and now() >= c) or (now().hour < 12 and r not in ['unknown', 'unavailable'] and now() < today_at(r)) }}"
-)
+# Après le coucher, ou la nuit avant le réveil.
+APRES_LE_COUCHER = _HEURES + "{{ nuit }}"
+# Entre le réveil et le coucher (y compris après minuit quand le coucher est plus tard, le week-end).
+DANS_LA_JOURNEE = _HEURES + (
+    "{{ not nuit and (now().hour >= 12 or (rv is not none and now() >= rv) or (c is not none and now() < c)) }}")
+
+
+def _reconnecter() -> list:
+    """Home Assistant perd souvent le contact avec la télé (« indisponible » ou « éteinte » alors qu'elle est allumée) :
+    on recharge l'intégration Android TV Remote avant d'envoyer une commande."""
+    return [{"if": [{"condition": "not", "conditions": [{"condition": "state", "entity_id": TELE, "state": "on"}]}],
+             "then": [
+                 {"action": "homeassistant.reload_config_entry", "target": {"entity_id": TELE}, "continue_on_error": True},
+                 {"wait_template": "{{ is_state('" + TELE + "', 'on') }}", "timeout": "00:00:30", "continue_on_timeout": True},
+             ]}]
+
+
+def _touche(touche: str) -> dict:
+    return {"action": "remote.send_command", "target": {"entity_id": TELE}, "data": {"command": touche},
+            "continue_on_error": True}
+
+
+def _eteindre() -> list:
+    """Met la télé en veille. remote.turn_off n'envoie POWER que si la télé est allumée : l'intégration est rechargée
+    juste avant, pour que cet état soit celui que la télé annonce (sinon POWER pourrait la rallumer). Deux passages,
+    au cas où le premier se perde. (Cette télé ignore la touche SLEEP.)"""
+    passage = [
+        {"action": "homeassistant.reload_config_entry", "target": {"entity_id": TELE}, "continue_on_error": True},
+        {"wait_template": "{{ states('" + TELE + "') in ['on', 'off'] }}", "timeout": "00:00:20",
+         "continue_on_timeout": True},
+        {"delay": "00:00:03"},
+        {"action": "remote.turn_off", "target": {"entity_id": TELE}, "continue_on_error": True},
+    ]
+    return passage + [{"delay": "00:00:30"}] + passage
+
+
+def _ouvrir(lien: str) -> list:
+    """Réveille l'écran (sort de l'économiseur, sinon le lien s'ouvre derrière) puis ouvre Ma journée."""
+    return _reconnecter() + [
+        _touche("WAKEUP"),
+        {"delay": "00:00:02"},
+        {"action": "media_player.play_media", "target": {"entity_id": LECTEUR}, "continue_on_error": True,
+         "data": {"media_content_type": "url", "media_content_id": lien}},
+    ]
 
 
 def _allumer_et_ouvrir(lien: str) -> list:
-    """Allume la télé par Wake-on-LAN si elle est éteinte, attend qu'elle réponde, puis ouvre Ma journée."""
+    """Allume la télé par Wake-on-LAN si elle est éteinte, ouvre Ma journée, et réessaie une fois si la page ne
+    s'affiche pas dans l'appli."""
     return [
         {"if": [{"condition": "not", "conditions": [{"condition": "state", "entity_id": TELE, "state": "on"}]}],
          "then": [
@@ -41,7 +82,11 @@ def _allumer_et_ouvrir(lien: str) -> list:
              {"wait_template": "{{ is_state('" + TELE + "', 'on') }}", "timeout": "00:01:30", "continue_on_timeout": True},
              {"delay": "00:00:05"},
          ]},
-        {"action": "remote.turn_on", "target": {"entity_id": TELE}, "data": {"activity": lien}},
+        *_ouvrir(lien),
+        {"wait_template": "{{ is_state_attr('" + AFFICHEE + "', 'ou', 'app') }}", "timeout": "00:02:00",
+         "continue_on_timeout": True},
+        {"if": [{"condition": "template", "value_template": "{{ not wait.completed }}"}],
+         "then": [{"action": "button.press", "target": {"entity_id": ALLUMER}}, {"delay": "00:00:10"}, *_ouvrir(lien)]},
     ]
 
 
@@ -76,14 +121,13 @@ AUTOMATISATIONS = [
         "description": "Quand Sacha quitte la maison : éteint la télé.",
         "mode": "single",
         "triggers": [{"trigger": "state", "entity_id": PERSONNE, "from": "home"}],
-        "conditions": [{"condition": "state", "entity_id": TELE, "state": "on"}],
-        "actions": [{"action": "remote.turn_off", "target": {"entity_id": TELE}}],
+        "actions": _eteindre(),
     },
     {
         "id": "majournee_coucher",
         "alias": "Ma journée · coucher",
         "description": "Après l'heure du coucher, dès que Ma journée est à l'écran (appli ou économiseur, qui revient "
-                       "15 min après la fin d'un film) : éteint la télé.",
+                       "30 s après la fin d’un film) : éteint la télé.",
         "mode": "single",
         "triggers": [
             {"trigger": "time", "at": COUCHER},
@@ -93,9 +137,8 @@ AUTOMATISATIONS = [
         "conditions": [
             {"condition": "template", "value_template": APRES_LE_COUCHER},
             {"condition": "state", "entity_id": AFFICHEE, "state": "on"},
-            {"condition": "state", "entity_id": TELE, "state": "on"},
         ],
-        "actions": [{"action": "remote.turn_off", "target": {"entity_id": TELE}}],
+        "actions": _eteindre(),
     },
 ]
 

@@ -3,7 +3,7 @@ package ca.sacha.majournee;
 import android.service.dreams.DreamService;
 
 /**
- * Économiseur d'écran : après 15 min sans activité, la télé affiche Ma journée (écran B avant 15 h, C après).
+ * Économiseur d'écran : après 30 s sans activité, la télé affiche Ma journée (écran B avant 15 h, C après).
  * Non interactif : la première touche le ferme et la télé revient exactement là où elle en était.
  */
 public class Reveur extends DreamService {
