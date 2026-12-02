@@ -186,17 +186,40 @@
       etiquettes.push('<span class="' + cote.trim() + '" style="left:' + x(jour.getTime() + h * 3600e3) + 'px">' + (h === 24 ? "minuit" : h + "h") + "</span>");
     }
     $("lt-heures").innerHTML = etiquettes.join("");
-    var html = ['<div class="lt-axe"></div>'], droite = -1e9;
-    ((d.agenda && d.agenda.aujourdhui) || []).forEach(function (ev) {
-      if (ev.journee_entiere) return;
-      var a = deb(ev).getTime(), b = date(ev.fin).getTime();
-      if (b <= t0 || a >= t1) return;
-      var g = Math.max(x(a), droite + 8), l = Math.max(150, x(b) - x(a));
-      if (g + l > LARG) { g = Math.max(0, LARG - l); }
-      droite = g + l;
-      var encours = a <= maintenant && maintenant < b;
-      html.push('<div class="lt-ev" style="left:' + g + "px;width:" + l + 'px"><span' + (encours ? ' class="encours"' : "") + ">" +
-        hm(deb(ev)) + (b - a > 45 * 60e3 ? " – " + hm(date(ev.fin)) : "") + "</span><b>" + esc(titreCourt(ev.titre)) + "</b></div>");
+    var html = ['<div class="lt-axe"></div>'];
+    var evs = ((d.agenda && d.agenda.aujourdhui) || []).filter(function (ev) {
+      return !ev.journee_entiere && date(ev.fin).getTime() > t0 && deb(ev).getTime() < t1;
+    }).map(function (ev) {
+      return { ev: ev, a: deb(ev).getTime(), b: date(ev.fin).getTime() };
+    }).sort(function (p, q) { return p.a - q.a; });
+    // Chaque événement est placé exactement sur ses heures. Ceux qui se chevauchent se partagent la hauteur
+    // (deux rangées d'une ligne) au lieu de se pousser les uns les autres.
+    var groupe = [], finGroupe = 0;
+    function placerGroupe() {
+      var rangs = [];
+      groupe.forEach(function (p) {
+        var r = 0;
+        while (r < rangs.length && rangs[r] > p.a) r++;
+        if (r >= 2) r = rangs[0] <= rangs[1] ? 0 : 1;   // au-delà de deux : la rangée qui se libère le plus tôt
+        rangs[r] = Math.max(rangs[r] || 0, p.b);
+        p.rang = r;
+      });
+      groupe.forEach(function (p) { p.demi = rangs.length > 1; });
+      groupe = [];
+    }
+    evs.forEach(function (p) {
+      if (groupe.length && p.a >= finGroupe) placerGroupe();
+      groupe.push(p);
+      finGroupe = groupe.length === 1 ? p.b : Math.max(finGroupe, p.b);
+    });
+    placerGroupe();
+    evs.forEach(function (p) {
+      var g = x(p.a) + 2, l = Math.max(6, x(p.b) - x(p.a) - 4);
+      var encours = p.a <= maintenant && maintenant < p.b;
+      var heures = hm(deb(p.ev)) + (!p.demi && l >= 150 && p.b - p.a > 45 * 60e3 ? " – " + hm(date(p.ev.fin)) : "");
+      html.push('<div class="lt-ev' + (p.demi ? " demi" : "") + '" style="left:' + g + "px;width:" + l + "px" +
+        (p.demi ? ";top:" + (4 + p.rang * 39) + "px" : "") + '"><span' + (encours ? ' class="encours"' : "") + ">" +
+        heures + "</span><b>" + esc(titreCourt(p.ev.titre)) + "</b></div>");
     });
     if (mode === "soir" && d.coucher_conseille) {
       var c = date(d.coucher_conseille).getTime();

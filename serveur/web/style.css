@@ -86,7 +86,9 @@ body { color: var(--texte); font-family: "Outfit", system-ui, sans-serif; -webki
 .lt-axe { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--trait); }
 .lt-maintenant { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
 .lt-ev { position: absolute; top: 4px; height: 76px; box-sizing: border-box; border-radius: 14px; background: var(--evenement); padding: 6px 12px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
-.lt-ev span { font-size: 20px; color: var(--doux); white-space: nowrap; }
+.lt-ev span { font-size: 20px; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-ev.demi { height: 37px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 10px; border-radius: 10px; }
+.lt-ev.demi span { flex: none; }
 .lt-ev span.encours { color: var(--accent); }
 .lt-ev b { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lt-coucher { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #6E6A8A; }
