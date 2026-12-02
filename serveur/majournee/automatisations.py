@@ -1,4 +1,5 @@
 """Crée (ou met à jour) les automatisations Home Assistant de Ma journée. Peut être relancé sans rien dupliquer.
+La présence vient du Wi-Fi (binary_sensor.majournee_presence, voir presence.py).
 
 - majournee_reveil  : à l'heure de réveil du jour, si Sacha est à la maison : allume la télé, ouvre l'écran A ;
 - majournee_arrivee : à l'arrivée, entre le réveil et le coucher : allume la télé, ouvre Ma journée (B ou C) ;
@@ -13,7 +14,7 @@ from .config import JOURS
 TELE = "remote.bedroom_tv"
 LECTEUR = "media_player.bedroom_tv_2"   # même télé, par Android TV Remote : ouvre un lien sans toucher à l'alimentation
 ALLUMER = "button.allumer_tele"
-PERSONNE = "person.sacha_suffrin"
+PRESENCE = "binary_sensor.majournee_presence"   # publié par le serveur (presence.py), par le Wi-Fi
 AFFICHEE = "binary_sensor.majournee_affichee"
 COUCHER = "sensor.majournee_heure_de_coucher"
 JOURS_JINJA = "['" + "','".join(JOURS) + "']"
@@ -101,7 +102,7 @@ AUTOMATISATIONS = [
         "conditions": [
             {"condition": "template", "value_template":
                 "{{ trigger.entity_id == 'input_datetime.majournee_reveil_' ~ " + JOURS_JINJA + "[now().weekday()] }}"},
-            {"condition": "state", "entity_id": PERSONNE, "state": "home"},
+            {"condition": "state", "entity_id": PRESENCE, "state": "on"},
         ],
         "actions": _allumer_et_ouvrir("majournee://focus"),
     },
@@ -111,7 +112,7 @@ AUTOMATISATIONS = [
         "description": "À l'arrivée de Sacha, entre son réveil et son coucher : allume la télé sur Ma journée "
                        "(B avant 16 h 30, C ensuite). Après le coucher, rien ne s'allume.",
         "mode": "single",
-        "triggers": [{"trigger": "state", "entity_id": PERSONNE, "to": "home"}],
+        "triggers": [{"trigger": "state", "entity_id": PRESENCE, "from": "off", "to": "on"}],
         "conditions": [{"condition": "template", "value_template": DANS_LA_JOURNEE}],
         "actions": _allumer_et_ouvrir("majournee://auto"),
     },
@@ -120,7 +121,7 @@ AUTOMATISATIONS = [
         "alias": "Ma journée · départ",
         "description": "Quand Sacha quitte la maison : éteint la télé.",
         "mode": "single",
-        "triggers": [{"trigger": "state", "entity_id": PERSONNE, "from": "home"}],
+        "triggers": [{"trigger": "state", "entity_id": PRESENCE, "from": "on", "to": "off"}],
         "actions": _eteindre(),
     },
     {

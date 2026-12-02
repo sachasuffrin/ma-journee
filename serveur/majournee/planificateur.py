@@ -15,7 +15,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from . import generation, ha
+from . import generation, ha, presence
 from .collecte import collecter
 from .config import charger
 from .sources import maison
@@ -70,6 +70,9 @@ def fenetre_active(maintenant: datetime) -> tuple[datetime, datetime]:
 
 
 def _a_la_maison() -> bool:
+    """Par le Wi-Fi si l'adresse de l'iPhone est réglée (voir presence.py), sinon par la personne Home Assistant."""
+    if presence.active():
+        return presence.a_la_maison()
     return (ha.etat(charger().entite("personne")) or {}).get("state") == "home"
 
 

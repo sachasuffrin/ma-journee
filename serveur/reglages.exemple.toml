@@ -29,6 +29,12 @@ modele = "haiku"                     # haiku (le plus économe), sonnet ou opus
 effort = "low"                       # low (le plus économe), medium, high
 max_par_jour = 16                    # générations Claude par jour au plus (au moins 20 min entre deux)
 
+[presence]
+# Présence par le Wi-Fi (presence.py) : adresse réservée pour l'iPhone dans le routeur.
+# Laisser vide pour garder la personne Home Assistant.
+ip_iphone = ""
+verifier_toutes_min = 10             # départ et retour détectés en 0 à 10 min
+
 [sommeil]
 heures = 8.0                         # pour l'heure de coucher conseillée
 marge_avant_reveil_min = 15          # temps pour s'endormir

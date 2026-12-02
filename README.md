@@ -19,7 +19,7 @@ B et C sont la même page (`?mode=matin` ou `?mode=soir`) ; sans mode, le serveu
 ```
  Home Assistant (VM 192.168.4.81)            Serveur homelab (192.168.6.7)                 Télé (192.168.4.23)
  ─ réveils, sommeil, coucher                 ─ service « majournee » (port 8765,           ─ appli « Ma journée »
- ─ présence (iPhone)                           réseau local seulement)                       (liens majournee://…)
+ ─ présence (iPhone, par le Wi-Fi)             réseau local seulement)                       (liens majournee://…)
  ─ météo, HomePod, purificateur,     ◄────►   ─ collecte : HA, Gmail, agenda, Waze   ◄────  ─ économiseur d'écran
    imprimante 3D, Waze                       ─ Claude Code (abonnement Pro, Haiku)          après 30 s 
  ─ 4 automatisations  ── Wake-on-LAN / Android TV Remote ────────────────────────────►    ─ page web plein écran
@@ -46,6 +46,13 @@ B et C sont la même page (`?mode=matin` ou `?mode=soir`) ; sans mode, le serveu
 | **Ma journée · arrivée** | quand vous arrivez, entre le réveil et le coucher | allume la télé sur B ou C. Après le coucher : rien |
 | **Ma journée · départ** | quand vous partez | éteint la télé |
 | **Ma journée · coucher** | après l'heure du coucher, dès que Ma journée est à l'écran | éteint la télé (un film en cours n'est pas coupé : l’économiseur revient 30 s après, et c'est là qu'elle s'éteint) |
+
+**Présence : par le Wi-Fi.** Home Assistant n'est joignable que sur le réseau local : hors de la maison, l'iPhone
+ne peut pas lui signaler son départ. Le serveur vérifie donc toutes les 10 min si l'iPhone (adresse réservée dans eero,
+`ip_iphone` dans `[presence]` de `reglages.toml`) répond sur le réseau : départ et retour sont vus en 0 à 10 min. Le
+résultat s'affiche dans Home Assistant (« Sacha à la maison (Wi-Fi) », `binary_sensor.majournee_presence`, écrit
+seulement quand il change) ; les automatisations et Claude s'en servent : **absent, Claude ne génère rien**. Sur
+l'iPhone, l'adresse Wi-Fi privée doit rester **Fixe**.
 
 Entre-temps, la télé reste allumée : après 30 s sans toucher la télécommande, **« Ma journée » s'affiche en
 économiseur d'écran** ; n'importe quelle touche vous ramène là où vous étiez.
@@ -154,7 +161,7 @@ Vérifier que tout répond : `ssh sacha@192.168.6.7 'cd ~/ma-journee/app && ~/ma
 | « Ma journée ne répond pas » sur la télé | le service : `ssh sacha@192.168.6.7 systemctl status majournee` |
 | « Résumé indisponible » | `ssh sacha@192.168.6.7 tail ~/ma-journee/journal/generation.log` |
 | La télé ne s'allume pas | Home Assistant → Automatisations → l'automatisation → **Traces** ; vérifier que le mode énergie de la télé permet le réveil par le réseau |
-| La télé ne s'éteint pas en partant, ne s'allume pas en arrivant | dans Home Assistant, la personne doit passer à « Absent » quand vous partez. Sinon, sur l'iPhone : position **Toujours** et **exacte** pour Home Assistant, actualisation en arrière-plan activée, et dans l'appli : Paramètres → Companion App → Position |
+| La télé ne s'éteint pas en partant, ne s'allume pas en arrivant | Home Assistant → « Sacha à la maison (Wi-Fi) » doit passer à « Absent » dans les 10 min après votre départ. Sinon, vérifier sa réservation dans eero et son adresse Wi-Fi privée (**Fixe**) |
 | La télé se rallume seule la nuit | l'**Allumage programmé** du menu Énergie de la télé doit rester désactivé (le réveil passe par le réseau) |
 | Une info manque à l'écran | `http://192.168.6.7:8765/api/donnees?mode=matin` : la partie `erreurs` dit quelle source a échoué |
 

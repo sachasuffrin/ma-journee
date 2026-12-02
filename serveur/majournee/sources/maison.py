@@ -2,7 +2,7 @@
 import hashlib
 from datetime import datetime, time, timedelta
 
-from .. import ha
+from .. import ha, presence
 from ..config import JOURS, charger
 
 ETATS_IMPRESSION_FIN = {"finish": "terminée", "failed": "échouée"}
@@ -87,10 +87,11 @@ def heure_coucher() -> datetime | None:
 def depart_maison(maintenant: datetime) -> datetime | None:
     """Dernier moment où la personne a quitté la maison dans les 18 dernières heures."""
     cfg = charger()
-    hist = ha.historique(cfg.entite("personne"), maintenant - timedelta(hours=18), maintenant)
+    entite = presence.CAPTEUR if presence.active() else cfg.entite("personne")
+    hist = ha.historique(entite, maintenant - timedelta(hours=18), maintenant)
     depart = None
     for avant, apres in zip(hist, hist[1:]):
-        if avant.get("state") == "home" and apres.get("state") != "home":
+        if avant.get("state") in ("home", "on") and apres.get("state") not in ("home", "on"):
             depart = datetime.fromisoformat(apres["last_changed"]).astimezone(cfg.tz)
     return depart
 

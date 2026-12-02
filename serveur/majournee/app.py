@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import collecte, generation, planificateur
+from . import collecte, generation, planificateur, presence
 from .config import charger
 from .sources import maison
 
@@ -37,6 +37,7 @@ def _publier_affichage():
 
 async def demarrage(_app):
     planificateur.demarrer()
+    presence.demarrer()
     threading.Thread(target=_publier_affichage, daemon=True, name="affichage").start()
     for mode in ("matin", "soir"):   # données prêtes avant la première visite de la télé
         _rafraichir_en_fond(mode)
