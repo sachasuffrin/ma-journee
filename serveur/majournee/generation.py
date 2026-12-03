@@ -46,11 +46,16 @@ MODULES = {
         "colis": "Colis livré dans la journée (seulement si un courriel l'indique).",
         "preparer_demain": "Préparer demain : ce qu'il faut prévoir pour le premier rendez-vous.",
         "idee_soiree": "Idée de soirée : film court, balado, activité calme.",
-        "ambiance": "Ambiance : la scène « Soirée » lancée à l'arrivée.",
         "dates": "Dates spéciales à venir (seulement si la liste n'est pas vide).",
     },
 }
-REPLI = {"matin": ["tenue", "depart"], "soir": ["musique", "demain"]}
+# Modules de repli, dans l'ordre : seulement ceux que la page sait remplir avec les données seules (sans texte de
+# Claude). Servent à valider() pour compléter, et à la page quand il n'y a pas de résumé ou qu'un module ne rend rien.
+REPLI = {"matin": ["tenue", "depart", "courriels", "dates", "anniversaires"],
+         "soir": ["demain", "coucher", "absence", "dates", "courriels"]}
+# Suggestions gardées quelques jours, pour que Claude ne propose pas toujours le même morceau ou le même souper.
+SUGGESTIONS = ("musique", "souper", "idee_soiree")
+JOURS_SUGGESTIONS = 7
 
 
 def _schema(mode: str) -> dict:
@@ -85,10 +90,58 @@ def _donnees_pour_claude(d: dict) -> dict:
         "maison": d.get("maison"), "reveil": d.get("reveil"),
         "depart": d.get("depart"), "depart_demain": d.get("depart_demain"),
         "coucher_conseille": d.get("coucher_conseille"), "absence": d.get("absence"),
+        "sources_indisponibles": sorted(d.get("erreurs") or {}),
     }
 
 
-def _consigne(mode: str, d: dict, actuels: list | None = None, varier: bool = False) -> str:
+def _memoire(mode: str, maintenant: str) -> dict:
+    """Ce que Claude a déjà écrit aujourd'hui, et ce qu'il a suggéré ces derniers jours."""
+    jour = maintenant[:10]
+    m = {}
+    avant = lire(mode) or {}
+    if avant.get("ok") and avant.get("genere_a", "")[:10] == jour:
+        m["precedent"] = {"heure": avant["genere_a"][11:16], "lettre": avant.get("lettre"),
+                          "modules": [{k: x[k] for k in ("id", "titre", "texte", "artiste") if x.get(k)}
+                                      for x in avant.get("modules") or [] if not x.get("repli")]}
+    if mode == "soir":
+        matin = lire("matin") or {}
+        if matin.get("ok") and matin.get("genere_a", "")[:10] == jour and matin.get("lettre"):
+            m["lettre_du_matin"] = matin["lettre"]
+    # Suggestions des derniers jours (aujourd'hui compris), sauf celles encore à l'écran, déjà dans « precedent ».
+    affiches = {x.get("titre") for x in (m.get("precedent") or {}).get("modules", [])}
+    deja = {}
+    for _date, s in sorted(_lire_suggestions().items()):
+        for mid, titres in s.items():
+            liste = deja.setdefault(mid, [])
+            liste += [t for t in titres if t not in liste and t.split(" — ")[0] not in affiches]
+    deja = {k: v for k, v in deja.items() if v}
+    if deja:
+        m["deja_proposes"] = deja
+    return m
+
+
+def _consigne_memoire(m: dict) -> str:
+    if not m:
+        return ""
+    lignes = ["MÉMOIRE (pour ne pas te répéter) :"]
+    p = m.get("precedent")
+    if p:
+        mods = " ; ".join(f"{x['id']} — {x.get('titre', '')}" + (f" ({x['artiste']})" if x.get("artiste") else "")
+                          + f" — {x.get('texte', '')}" for x in p["modules"]) or "aucun"
+        lignes.append(f"- Ce que tu as écrit à {p['heure']} pour cet écran. Lettre : « {p['lettre']} ». "
+                      f"Modules : {mods}. Ne recopie pas cette lettre : garde ce qui reste vrai et mets en avant "
+                      f"ce qui a changé depuis (heure qui avance, événement terminé ou commencé, nouveau courriel).")
+    if m.get("lettre_du_matin"):
+        lignes.append(f"- Ta lettre de ce matin : « {m['lettre_du_matin']} ». Fais le lien si c'est utile "
+                      f"(ce qui était prévu, ce qui reste), sans la répéter.")
+    noms = {"musique": "musique", "souper": "souper", "idee_soiree": "idée de soirée"}
+    for mid, titres in (m.get("deja_proposes") or {}).items():
+        lignes.append(f"- Déjà proposé ces derniers jours en {noms.get(mid, mid)} (propose autre chose) : "
+                      + " ; ".join(titres[-15:]) + ".")
+    return "\n".join(lignes) + "\n\n"
+
+
+def _consigne(mode: str, d: dict, actuels: list | None = None, varier: bool = False, memoire: dict | None = None) -> str:
     prenom = d.get("prenom") or "la personne"
     liste = "\n".join(f"- {k} : {v}" for k, v in MODULES[mode].items())
     if mode == "matin":
@@ -103,6 +156,7 @@ def _consigne(mode: str, d: dict, actuels: list | None = None, varier: bool = Fa
     return f"""Tu écris les textes de l'écran « Ma journée » affiché sur la télé de {prenom}, à Montréal, le {mode}.
 Réponds UNIQUEMENT par le JSON demandé. Écris en français du Québec, au tutoiement, avec un ton calme et chaleureux. Pas d'emoji.
 N'invente aucun fait : heures, événements, températures, courriels et collectes viennent uniquement des DONNÉES ci-dessous.
+Les sources listées dans sources_indisponibles n'ont pas pu être lues : n'en parle pas (ne dis pas « aucun courriel » si courriels y figure).
 Il est {d["maintenant"][11:16]}. Un événement de agenda.en_cours a lieu en ce moment : mentionne-le s'il y en a un ; ne parle jamais au passé d'un événement qui n'est pas terminé.
 Les heures s'écrivent à la québécoise (« 10 h », « 13 h 45 »).
 
@@ -116,7 +170,7 @@ Choisis les deux qui changent le plus quelque chose à ce moment de la journée 
 Pour courriels : remplis elements (1 à 3), expediteur = le nom exact donné dans les données, resume = une ligne de 55 caractères maximum.
 Pour musique : titre = le titre du morceau, artiste = l'artiste, texte = pourquoi ce choix (court).
 
-DONNÉES :
+{_consigne_memoire(memoire or {})}DONNÉES :
 {json.dumps(_donnees_pour_claude(d), ensure_ascii=False)}"""
 
 
@@ -162,12 +216,12 @@ def appeler_claude(consigne: str, schema: dict | None, jeton: str | None = None)
 def _disponibles(mode: str, d: dict) -> set:
     a = d.get("agenda") or {}
     c = (d.get("courriels") or {}).get("non_lus") or []
-    ok = {"tenue", "musique", "souper", "idee_soiree", "ambiance"}
+    ok = {"tenue", "musique", "souper", "idee_soiree"}
     if d.get("depart") and d["depart"].get("partir_a"):
         ok.add("depart")
     if c:
         ok.add("courriels")
-        if any(re.search(r"livr|colis|deliver|package|purolator|postes canada|ups|fedex", f"{m['sujet']} {m['extrait']}", re.I) for m in c):
+        if any(re.search(r"livr|colis|deliver|package|purolator|postes canada|\bups\b|fedex", f"{m['sujet']} {m['extrait']}", re.I) for m in c):
             ok.add("colis")
     if d.get("anniversaires"):
         ok.add("anniversaires")
@@ -210,7 +264,7 @@ def valider(mode: str, res: dict, d: dict) -> dict:
                 continue
         modules.append(propre)
         vus.add(mid)
-    for mid in REPLI[mode] + ["tenue", "souper", "idee_soiree"]:
+    for mid in REPLI[mode]:
         if len(modules) >= 2:
             break
         if mid in dispo and mid in MODULES[mode] and mid not in vus:
@@ -231,6 +285,37 @@ def _journal(message: str):
 def lire(mode: str) -> dict | None:
     f = ETAT / f"resume-{mode}.json"
     return json.loads(f.read_text()) if f.exists() else None
+
+
+def nombre_du_jour(jour) -> int:
+    """Générations (réussies ou non) notées dans le journal pour ce jour."""
+    if not JOURNAL.exists():
+        return 0
+    debut = jour.isoformat()
+    return sum(1 for ligne in JOURNAL.read_text().splitlines() if ligne.startswith(debut))
+
+
+SUGGESTIONS_FICHIER = ETAT / "suggestions.json"
+
+
+def _lire_suggestions() -> dict:
+    """{"AAAA-MM-JJ": {"musique": ["Titre — Artiste", …], "souper": […], "idee_soiree": […]}}"""
+    try:
+        return json.loads(SUGGESTIONS_FICHIER.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _noter_suggestions(jour: str, modules: list):
+    s = _lire_suggestions()
+    du_jour = s.setdefault(jour, {})
+    for x in modules:
+        if x["id"] in SUGGESTIONS and x.get("titre") and not x.get("repli"):
+            t = x["titre"] + (f" — {x['artiste']}" if x.get("artiste") else "")
+            if t not in du_jour.setdefault(x["id"], []):
+                du_jour[x["id"]].append(t)
+    garder = sorted(s)[-JOURS_SUGGESTIONS:]
+    SUGGESTIONS_FICHIER.write_text(json.dumps({k: s[k] for k in garder}, ensure_ascii=False, indent=2))
 
 
 def signature(d: dict) -> str:
@@ -263,7 +348,8 @@ def _consigne_modules(actuels: list | None, varier: bool) -> str:
 
 def apercu(mode: str, donnees: dict) -> dict:
     """Une génération d'essai, sans rien enregistrer (simulation d'une autre heure)."""
-    resume = valider(mode, appeler_claude(_consigne(mode, donnees), _schema(mode)), donnees)
+    consigne = _consigne(mode, donnees, memoire=_memoire(mode, donnees["maintenant"]))
+    resume = valider(mode, appeler_claude(consigne, _schema(mode)), donnees)
     return {"ok": True, "genere_a": donnees["maintenant"], "mode": mode, "apercu": True, **resume}
 
 
@@ -274,15 +360,20 @@ def generer(mode: str, donnees: dict, actuels: list | None = None, varier: bool 
         ETAT.mkdir(exist_ok=True)
         debut = datetime.now()
         try:
-            brut = appeler_claude(_consigne(mode, donnees, actuels, varier), _schema(mode))
+            memoire = _memoire(mode, donnees["maintenant"])
+            brut = appeler_claude(_consigne(mode, donnees, actuels, varier, memoire), _schema(mode))
             resume = valider(mode, brut, donnees)
             maintenant = datetime.now(charger().tz).isoformat()
             avant = lire(mode) or {}
             memes = [m["id"] for m in avant.get("modules") or []] == [m["id"] for m in resume["modules"]]
+            # L'horloge des 2 h repart quand les modules changent, mais aussi quand Claude a été invité à varier et a
+            # gardé les mêmes : sinon la demande de rotation se répète à chaque tour (une génération toutes les 30 min).
+            garder = memes and not varier and avant.get("genere_a", "")[:10] == maintenant[:10]
             enr = {"ok": True, "genere_a": maintenant, "mode": mode, "signature": signature(donnees),
-                   "modules_choisis_a": avant.get("modules_choisis_a", maintenant) if memes and avant.get("genere_a", "")[:10] == maintenant[:10] else maintenant,
+                   "modules_choisis_a": avant.get("modules_choisis_a", maintenant) if garder else maintenant,
                    **resume}
             (ETAT / f"resume-{mode}.json").write_text(json.dumps(enr, ensure_ascii=False, indent=2))
+            _noter_suggestions(maintenant[:10], resume["modules"])
             _journal(f"{mode} : OK en {(datetime.now() - debut).seconds} s, modules {[m['id'] for m in resume['modules']]}")
             return enr
         except Exception as e:

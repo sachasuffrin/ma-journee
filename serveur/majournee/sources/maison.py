@@ -59,7 +59,8 @@ def heure_reveil(jour) -> time:
     if e and e.get("state", "").count(":") >= 1:
         h, m = e["state"].split(":")[:2]
         return time(int(h), int(m))
-    h, m = charger().reglages.get("reveil", {}).get(nom, "07:15").split(":")
+    defaut = "09:00" if jour.weekday() >= 5 else "07:15"     # mêmes valeurs que reglages.exemple.toml
+    h, m = charger().reglages.get("reveil", {}).get(nom, defaut).split(":")
     return time(int(h), int(m))
 
 

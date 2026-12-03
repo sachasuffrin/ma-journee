@@ -239,8 +239,7 @@
     tenue: ["tenue", "Conseil tenue"], anniversaires: ["cadeau", "Anniversaires"], dates: ["etoile", "Dates spéciales"],
     musique: ["musique", "Musique pour la soirée"], demain: ["agenda", "Demain"], coucher: ["lit", "Heure de coucher"],
     absence: ["maison", "Pendant ton absence"], reste_soiree: ["horloge", "Reste de la soirée"], souper: ["souper", "Idée de souper"],
-    colis: ["colis", "Colis livré"], preparer_demain: ["agenda", "Préparer demain"], idee_soiree: ["film", "Idée de soirée"],
-    ambiance: ["lampe", "Ambiance"]
+    colis: ["colis", "Colis livré"], preparer_demain: ["agenda", "Préparer demain"], idee_soiree: ["film", "Idée de soirée"]
   };
 
   function tenueRepli(m) {
@@ -335,7 +334,7 @@
     else if (m.actuel && m.actuel.temperature != null) h.push('<div class="m-ligne">' + ic("thermo", 24, "", "#A3A9B5") + "<span>Extérieur</span><span>" + m.actuel.temperature + "°" + (m.actuel.humidite != null ? " · " + m.actuel.humidite + "&nbsp;%" : "") + "</span></div>");
     h.push('<div class="m-sep"></div>');
     var hp = ma.homepod;
-    var visuel = hp && hp.pochette ? '<img class="m-pochette" src="/api/pochette?c=' + esc(hp.pochette) + '" alt="">' : '<span class="m-pochette vide">' + ic("musique", 44, "accent") + "</span>";
+    var visuel = hp && hp.pochette ? '<img class="m-pochette" src="/api/pochette?c=' + esc(hp.pochette) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<span class="m-pochette vide">' + ic("musique", 44, "accent") + "</span>";
     h.push('<div class="m-lecture">' + visuel + "<span>" +
       (hp ? "<b>" + esc(hp.titre) + "</b>" + (hp.artiste ? "<em>" + esc(hp.artiste) + "</em>" : "") : '<b class="rien">Rien en lecture</b>') + "</span></div>");
     return '<section class="case maison">' + h.join("") + "</section>";
@@ -343,13 +342,14 @@
 
   function rendreCases(e, mode) {
     var d = e.donnees, r = e.resume, cases = [];
-    var modules = r && r.modules && r.modules.length ? r.modules : (e.repli || []).map(function (id) { return { id: id, repli: true }; });
-    if (!r && mode === "matin") modules = [{ id: "courriels", repli: true }, { id: "depart", repli: true }, { id: "tenue", repli: true }];
-    if (!r && mode === "soir") modules = [{ id: "demain", repli: true }, { id: "coucher", repli: true }];
+    // Les modules de Claude d'abord, puis les modules de repli du serveur (remplis avec les données seules) :
+    // un module qui ne rend rien laisse sa place au suivant, pour garder deux cases.
+    var modules = ((r && r.modules) || []).concat((e.repli || []).map(function (id) { return { id: id, repli: true }; }));
+    var vus = {};
     modules.forEach(function (mod) {
-      if (cases.length >= 2) return;
+      if (cases.length >= 2 || vus[mod.id]) return;
       var c = caseModule(mod, d, mode, !!r && !mod.repli);
-      if (c) cases.push(c);
+      if (c) { cases.push(c); vus[mod.id] = true; }
     });
     cases.push(caseMaison(d));
     var conteneur = $("j-cases");

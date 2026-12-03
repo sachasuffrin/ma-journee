@@ -32,8 +32,14 @@ B et C sont la même page (`?mode=matin` ou `?mode=soir`) ; sans mode, le serveu
   - une première fois le matin, puis pour C à partir de 16 h 30 ;
   - toutes les 10 min, le serveur regarde si une information nouvelle est arrivée (courriel, événement, absence,
     météo de demain…) : si oui, Claude réécrit la lettre et garde ses modules, sauf urgence ;
-  - toutes les 2 h, Claude rafraîchit l'écran avec un autre module ;
-  - au moins 20 min entre deux générations, **16 par jour au plus**.
+  - au retour à la maison, si le texte a plus d'une heure, Claude le réécrit ;
+  - toutes les 2 h, Claude est invité à changer de module (s'il garde les mêmes, la demande attend encore 2 h) ;
+  - au moins 20 min entre deux générations, **16 par jour au plus** (comptées dans le journal des générations, même
+    après un redémarrage).
+- **Claude a de la mémoire** : à chaque génération, il reçoit ce qu'il a écrit plus tôt pour le même écran (et, le
+  soir, sa lettre du matin), pour ne pas se répéter, ainsi que les morceaux, soupers et idées de soirée proposés les
+  7 derniers jours (`~/ma-journee/etat/suggestions.json`), pour proposer autre chose. Il sait aussi quelles sources
+  n'ont pas pu être lues, pour ne pas annoncer « aucun courriel » quand Gmail ne répond pas.
 - **Si Claude ne répond pas** (limite atteinte, jeton expiré, réseau), la page affiche quand même les données
   (prochain événement, courriels importants par défaut) avec « Résumé indisponible », et l'erreur est notée dans
   `~/ma-journee/journal/generation.log` sur le serveur.
@@ -109,8 +115,10 @@ Puis envoyez le code sur le serveur :
 sh setup/deployer.sh
 ```
 
-Les jours calmes, Claude se rabat sur **tenue + départ** le matin et **musique + demain** le soir (`REPLI` dans
-`generation.py`).
+Les jours calmes, Claude choisit **tenue + départ** le matin et **musique + demain** le soir. Si un module manque
+(Claude n'a pas répondu, ou un module ne peut rien afficher), la page complète avec les modules de repli de `REPLI`
+dans `generation.py`, qui se remplissent avec les données seules : tenue, départ, courriels, dates, anniversaires le
+matin ; demain, coucher, absence, dates, courriels le soir.
 
 ## Relancer un résumé
 
@@ -177,7 +185,7 @@ Vérifier que tout répond : `ssh sacha@192.168.6.7 'cd ~/ma-journee/app && ~/ma
 | `setup/` | scripts : déploiement, installation du service, saisie des secrets |
 | `design/` | les maquettes A, B, C |
 | `donnees/` | fichiers Info-collectes de la Ville de Montréal |
-| `~/ma-journee/` (serveur) | `.env`, `reglages.toml`, `app/` (copie du code), `venv/`, `etat/` (derniers résumés), `journal/` |
+| `~/ma-journee/` (serveur) | `.env`, `reglages.toml`, `app/` (copie du code), `venv/`, `etat/` (derniers résumés, suggestions des 7 derniers jours), `journal/` |
 
 Mettre à jour le serveur après une modification : `sh setup/deployer.sh` (le service redémarre tout seul).
 Recompiler l'appli télé : dans `android/`, `JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew assembleDebug`, puis

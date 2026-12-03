@@ -19,7 +19,6 @@ for bavard in ("httpx", "httpcore", "websockets", "uvicorn.access"):
     logging.getLogger(bavard).setLevel(logging.WARNING)
 
 
-@asynccontextmanager
 def _publier_affichage():
     """Publie toutes les 30 s dans Home Assistant binary_sensor.majournee_affichee (Ma journée à l'écran de la télé,
     dans l'appli ou en économiseur d'écran) : Android TV Remote ne voit pas l'économiseur."""
@@ -35,6 +34,7 @@ def _publier_affichage():
         time.sleep(30)
 
 
+@asynccontextmanager
 async def demarrage(_app):
     planificateur.demarrer()
     presence.demarrer()
@@ -48,9 +48,10 @@ app = FastAPI(title="Ma journée", docs_url=None, redoc_url=None, openapi_url=No
 
 @app.middleware("http")
 async def sans_cache_pour_la_page(requete, suivant):
-    """La télé doit toujours revérifier la page, le style et le script ; seules les polices restent en cache."""
+    """La télé doit toujours revérifier la page, le style et le script. Les polices restent en cache, et toute réponse
+    qui fixe elle-même sa durée de cache la garde (la pochette : 1 h)."""
     reponse = await suivant(requete)
-    if not requete.url.path.startswith("/polices/"):
+    if not requete.url.path.startswith("/polices/") and "cache-control" not in reponse.headers:
         reponse.headers["Cache-Control"] = "no-cache"
     return reponse
 
@@ -171,7 +172,8 @@ def ecran(mode: str = "auto", ou: str = "navigateur", heure: str | None = None, 
 
 @app.post("/api/generer")
 def generer(mode: str = "auto", si_plus_vieux_que_min: int | None = None):
-    """Relance une génération (manuelle, ou à l'arrivée par Home Assistant avec si_plus_vieux_que_min=60).
+    """Relance une génération à la main (le retour à la maison est géré par le planificateur).
+    si_plus_vieux_que_min : ne génère que si le résumé est plus vieux que ça.
     mode=auto : l'écran du moment (B avant 16 h 30, C ensuite)."""
     if mode == "auto":
         mode = planificateur.mode_du_moment()
@@ -181,7 +183,7 @@ def generer(mode: str = "auto", si_plus_vieux_que_min: int | None = None):
         if deja and datetime.now(charger().tz) - deja < timedelta(minutes=si_plus_vieux_que_min):
             return {"lance": False, "raison": "résumé récent", "genere_a": deja.isoformat()}
     _cache.pop(mode, None)
-    lance = planificateur.lancer(mode, "manuelle" if si_plus_vieux_que_min is None else "arrivée")
+    lance = planificateur.lancer(mode, "manuelle")
     return {"lance": lance, "raison": None if lance else "génération déjà en cours"}
 
 

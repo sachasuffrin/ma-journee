@@ -24,7 +24,7 @@ dimanche = "09:00"
 
 [generation]
 avance_matin_min = 30                # génération du matin : X minutes avant l'heure de réveil
-soir = "16:30"                       # génération du soir (régénérée à l'arrivée si elle a plus d'une heure)
+soir = "16:30"                       # passage à l'écran du soir (texte régénéré au retour s'il a plus d'une heure)
 modele = "haiku"                     # haiku (le plus économe), sonnet ou opus
 effort = "low"                       # low (le plus économe), medium, high
 max_par_jour = 16                    # générations Claude par jour au plus (au moins 20 min entre deux)
@@ -56,14 +56,12 @@ lieu_habituel = "Polytechnique Montréal, 2500 Chemin de Polytechnique, Montréa
 meteo = "weather.montreal_previsions"
 meteo_temperature = "sensor.montreal_temperature"
 meteo_humidite = "sensor.montreal_humidite"
-meteo_condition = "sensor.montreal_condition_actuelle"
 meteo_cas = "sensor.montreal_cas"                    # cote air santé (extérieur)
 meteo_alertes = "sensor.montreal_alertes"
 personne = "person.sacha_suffrin"
 homepod = "media_player.bedroom_bedroom"
 purificateur = "fan.bedroom_purificateur_d_air"
 imprimante_etat = "sensor.a1mini_0309ca560100279_etat_de_l_impression"
-imprimante_fin = "sensor.a1mini_0309ca560100279_heure_de_fin"
 lumieres = ["light.fado", "light.lauters", "light.ps2026", "light.storsegel", "light.tvarfot", "light.varmblixt"]
 # Capteurs de la chambre : laissez vide tant qu'il n'y en a pas (la page affiche alors l'air extérieur).
 chambre_temperature = ""

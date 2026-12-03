@@ -5,10 +5,13 @@ Claude ne travaille que lorsque Sacha est à la maison, entre l'heure de réveil
 - l'écran affiché suit l'heure : B (matin) avant 16 h 30, C (soir) ensuite ;
 - toutes les 10 min, pour l'écran du moment :
     * pas encore de texte aujourd'hui pour cet écran → génération ;
+    * retour à la maison et texte de plus d'une heure → génération ;
     * une information pertinente a changé (signature des données) → la lettre est réécrite, Claude garde ses
       modules sauf urgence ;
-    * modules inchangés depuis 2 h → Claude rafraîchit l'écran avec un autre module.
-- au moins 20 min entre deux générations, 16 par jour au plus ; en cas d'échec, nouvel essai 15 min plus tard.
+    * 2 h depuis la dernière demande de rotation → Claude rafraîchit l'écran avec un autre module (s'il garde les
+      mêmes, la prochaine demande attend encore 2 h).
+- au moins 20 min entre deux générations, 16 par jour au plus (comptées dans le journal des générations, donc aussi
+  après un redémarrage) ; en cas d'échec, nouvel essai 15 min plus tard.
 """
 import logging
 import threading
@@ -25,8 +28,9 @@ SUIVI_TOUTES = timedelta(minutes=10)
 ENTRE_GENERATIONS = timedelta(minutes=20)
 APRES_ECHEC = timedelta(minutes=15)
 MODULES_FIGES = timedelta(hours=2)
+RETOUR_SI_PLUS_VIEUX = timedelta(hours=1)
 _en_cours: set = set()
-_etat = {"dernier_suivi": None, "jour": None, "nombre": 0, "dernier_echec": None}
+_etat = {"dernier_suivi": None, "dernier_echec": None, "present": None}
 
 
 def genere_le(mode: str) -> datetime | None:
@@ -42,8 +46,10 @@ def mode_du_moment(maintenant: datetime | None = None) -> str:
     return "soir" if (maintenant.hour, maintenant.minute) >= (h, m) else "matin"
 
 
-def lancer(mode: str, raison: str, actuels: list | None = None, varier: bool = False) -> bool:
-    """Lance une génération en arrière-plan ; False si une est déjà en cours pour ce mode."""
+def lancer(mode: str, raison: str, actuels: list | None = None, varier: bool = False,
+           donnees: dict | None = None) -> bool:
+    """Lance une génération en arrière-plan ; False si une est déjà en cours pour ce mode.
+    donnees : la collecte déjà faite (évite de tout relire une deuxième fois)."""
     if mode in _en_cours:
         return False
     _en_cours.add(mode)
@@ -51,7 +57,7 @@ def lancer(mode: str, raison: str, actuels: list | None = None, varier: bool = F
     def tache():
         try:
             log.info("génération %s (%s)", mode, raison)
-            r = generation.generer(mode, collecter(mode), actuels, varier)
+            r = generation.generer(mode, donnees or collecter(mode), actuels, varier)
             if not r.get("ok"):
                 _etat["dernier_echec"] = datetime.now(charger().tz)
         finally:
@@ -77,13 +83,14 @@ def _a_la_maison() -> bool:
 
 
 def _budget(maintenant: datetime) -> bool:
-    if _etat["jour"] != maintenant.date():
-        _etat.update(jour=maintenant.date(), nombre=0)
-    return _etat["nombre"] < charger().reglages.get("generation", {}).get("max_par_jour", 16)
+    """Générations du jour comptées dans le journal : le compte survit à un redémarrage du service."""
+    return generation.nombre_du_jour(maintenant.date()) < charger().reglages.get("generation", {}).get("max_par_jour", 16)
 
 
 def _premiere_du_matin(maintenant: datetime) -> bool:
-    """La toute première génération du matin n'attend pas le prochain tour de 10 min."""
+    """La toute première génération du matin n'attend pas le prochain tour de 10 min (le matin seulement)."""
+    if mode_du_moment(maintenant) != "matin":
+        return False
     r = generation.lire("matin")
     return not r or r.get("genere_a", "")[:10] != maintenant.date().isoformat()
 
@@ -95,8 +102,12 @@ def _tour():
         return
     _etat["dernier_suivi"] = maintenant
 
+    present = _a_la_maison()
+    retour = present and _etat["present"] is False      # vu absent au tour précédent, présent maintenant
+    _etat["present"] = present
+
     debut, coucher = fenetre_active(maintenant)
-    if not (debut <= maintenant < coucher) or not _a_la_maison():
+    if not (debut <= maintenant < coucher) or not present:
         return                      # la nuit ou hors de la maison : Claude ne travaille pas
     if _etat["dernier_echec"] and maintenant - _etat["dernier_echec"] < APRES_ECHEC:
         return
@@ -106,19 +117,22 @@ def _tour():
     mode = mode_du_moment(maintenant)
     r = generation.lire(mode)
     if not r or not r.get("ok") or r.get("genere_a", "")[:10] != maintenant.date().isoformat():
-        _etat["nombre"] += 1
         lancer(mode, "premier texte du jour pour cet écran")
         return
-    if maintenant - datetime.fromisoformat(r["genere_a"]) < ENTRE_GENERATIONS:
+    age = maintenant - datetime.fromisoformat(r["genere_a"])
+    if age < ENTRE_GENERATIONS:
+        return
+    actuels = [m["id"] for m in r.get("modules") or []]
+    if retour and age >= RETOUR_SI_PLUS_VIEUX:
+        lancer(mode, "retour à la maison", actuels)
         return
     choisis = datetime.fromisoformat(r.get("modules_choisis_a") or r["genere_a"])
     varier = maintenant - choisis >= MODULES_FIGES
-    nouveau = generation.signature(collecter(mode)) != r.get("signature")
+    donnees = collecter(mode)
+    nouveau = generation.signature(donnees) != r.get("signature")
     if not nouveau and not varier:
         return                      # rien de nouveau : on ne dérange pas Claude
-    _etat["nombre"] += 1
-    lancer(mode, "nouvelle information" if nouveau else "rafraîchissement 2 h",
-           [m["id"] for m in r.get("modules") or []], varier)
+    lancer(mode, "nouvelle information" if nouveau else "rafraîchissement 2 h", actuels, varier, donnees)
 
 
 def demarrer():

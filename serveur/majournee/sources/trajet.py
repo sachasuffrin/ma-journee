@@ -50,7 +50,7 @@ def calculer(evenement: dict) -> dict:
     if not routes:
         return {"evenement": evenement["titre"], "lieu": evenement["lieu"], "duree_min": None}
     reglage = cfg.reglages.get("trajet", {})
-    mode = reglage.get("mode", "voiture")
+    mode = reglage.get("mode", "pied")
     if mode == "voiture":
         meilleure = min(routes, key=lambda r: r.get("duration") or 1e9)
         duree = round(meilleure["duration"])
