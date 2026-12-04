@@ -652,7 +652,11 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { rendre(); });
   echelle();
   charger();
-  // L'heure suit la minute ; les données sont relues chaque minute (le serveur les garde 60 s en cache).
-  setInterval(function () { minuteur(); rendre(); }, 15000);
-  setInterval(charger, 60000);
+  // Calé sur le changement de minute : l'heure change à l'écran dès hh:mm:00, puis les données sont relues
+  // (le serveur les garde 60 s en cache). Le délai est recalculé à chaque fois : aucune dérive ne s'accumule.
+  function aLaMinute() {
+    var reste = 60000 - window.maintenantSimule().getTime() % 60000;
+    setTimeout(function () { minuteur(); rendre(); charger(); aLaMinute(); }, reste + 50);
+  }
+  aLaMinute();
 })();
