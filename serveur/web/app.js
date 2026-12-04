@@ -45,7 +45,19 @@
     film: "M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4",
     lampe: "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z",
     horloge: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
-    etincelle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"
+    etincelle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z",
+    // Modules de Muse (design/nouveaux-modules.html)
+    "case": "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z",
+    coche: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 12l3 3 5-6",
+    sablier: "M6 3h12M6 21h12M7 3v3l5 6 5-6V3M7 21v-3l5-6 5 6v3",
+    cloche: "M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9zM10 20.5a2 2 0 0 0 4 0",
+    cible: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h.01",
+    coeur: "M12 20s-7.5-4.5-9.2-9.3A4.8 4.8 0 0 1 12 7a4.8 4.8 0 0 1 9.2 3.7C19.5 15.5 12 20 12 20z",
+    liste: "M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17",
+    flamme: "M12 22a7 7 0 0 0 7-7c0-4.5-3.5-6.5-4.5-11-2 1.5-3.5 4-3.5 6.5-1-.8-1.8-2-2-3.5C7 9.5 5 12 5 15a7 7 0 0 0 7 7z",
+    montee: "M3 17l6-6 4 4 8-8M15 7h6v6",
+    bulle: "M21 12a8 8 0 0 1-11.7 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
+    dossier: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
   };
 
   function ic(nom, taille, cls, couleur) {
@@ -239,8 +251,181 @@
     tenue: ["tenue", "Conseil tenue"], anniversaires: ["cadeau", "Anniversaires"], dates: ["etoile", "Dates spéciales"],
     musique: ["musique", "Musique pour la soirée"], demain: ["agenda", "Demain"], coucher: ["lit", "Heure de coucher"],
     absence: ["maison", "Pendant ton absence"], reste_soiree: ["horloge", "Reste de la soirée"], souper: ["souper", "Idée de souper"],
-    colis: ["colis", "Colis livré"], preparer_demain: ["agenda", "Préparer demain"], idee_soiree: ["film", "Idée de soirée"]
+    colis: ["colis", "Colis livré"], preparer_demain: ["agenda", "Préparer demain"], idee_soiree: ["film", "Idée de soirée"],
+    // Modules de Muse : leur contenu vient de donnees.muse (fichiers d'état poussés par Muse), jamais de Claude.
+    taches: ["coche", "Tâches du jour"], prochaine_echeance: ["sablier", "Prochaine échéance"], rappels: ["cloche", "Rappels"],
+    focus_jour: ["cible", "Focus du jour"], sante_jour: ["coeur", "Santé du jour"], checklist: ["liste", "Checklist"],
+    temps_libre: ["lampe", "Temps libre"], habitudes: ["flamme", "Habitudes"], progression_objectif: ["montee", "Objectif en cours"],
+    messages_a_traiter: ["bulle", "Messages à traiter"], projet_en_cours: ["dossier", "Projet en cours"]
   };
+  var MUSE = { taches: 1, prochaine_echeance: 1, rappels: 1, focus_jour: 1, sante_jour: 1, checklist: 1, temps_libre: 1,
+    habitudes: 1, progression_objectif: 1, messages_a_traiter: 1, projet_en_cours: 1 };
+
+  /* ---------- Rendu des modules de Muse ---------- */
+  // 1 240, 2,7 : séparateur de milliers insécable, virgule décimale.
+  function nombre(n) {
+    var r = Math.round(n * 10) / 10, neg = r < 0, a = Math.abs(r), e = Math.floor(a), d = Math.round((a - e) * 10);
+    var t = String(e).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+    return (neg ? "−" : "") + t + (d ? "," + d : "");
+  }
+  function avecUnite(n, u) { return nombre(n) + (u ? "\u00a0" + u : ""); }
+  function pluriel(n, un, plusieurs) { return n + " " + (n > 1 ? plusieurs : un); }
+  function plus(n) { return '<span class="c-plus">+ ' + pluriel(n, "autre", "autres") + "</span>"; }
+  function rang(texte, fait, droite, icone) {
+    return '<div class="c-rang' + (fait ? " fait" : "") + '">' + (icone === false ? "" : ic(fait ? "coche" : "case", 22)) +
+      '<span class="c-rang-t">' + esc(texte) + "</span>" + (droite || "") + "</div>";
+  }
+  // Une liste qui garde « places » lignes : au-delà, la dernière place devient « + N autres ».
+  function liste(elements, places, ligne) {
+    var h = [], n = elements.length, montre = n > places ? places - 1 : n;
+    for (var i = 0; i < montre; i++) h.push(ligne(elements[i]));
+    if (n > montre) h.push(plus(n - montre));
+    return h.join("");
+  }
+  function joursAvant(iso) {
+    var p = String(iso).split("-"), cible = new Date(+p[0], +p[1] - 1, +p[2]), auj = window.maintenantSimule();
+    auj = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate());
+    return Math.round((cible - auj) / 864e5);
+  }
+  function dateLongue(iso) {
+    var p = String(iso).split("-"), x = new Date(+p[0], +p[1] - 1, +p[2]);
+    return JOURS[x.getDay()] + " " + x.getDate() + " " + MOIS[x.getMonth()];
+  }
+
+  function corpsMuse(id, x, mode, large, conf) {
+    var h = [], el = (x && x.elements) || [];
+    if (!x) return null;
+    if (id === "taches") {
+      var ts = (x.taches || []).map(function (t, i) { return { t: t, i: i }; });
+      if (!ts.length) return null;
+      // Non faites d'abord, par priorité puis dans l'ordre reçu ; puis les faites.
+      ts.sort(function (a, b) {
+        var fa = a.t.statut === "faite", fb = b.t.statut === "faite";
+        return fa !== fb ? (fa ? 1 : -1) : ((a.t.priorite || 3) - (b.t.priorite || 3)) || a.i - b.i;
+      });
+      ts = ts.map(function (p) { return p.t; });
+      var faites = ts.filter(function (t) { return t.statut === "faite"; }).length;
+      var reportees = ts.filter(function (t) { return t.reportee && t.statut !== "faite"; }).length;
+      function ligneTache(avecEcheance) {
+        return function (t) {
+          var fait = t.statut === "faite";
+          return rang(t.titre, fait, (t.reportee && !fait ? '<span class="c-reportee">reportée</span>' : "") +
+            (avecEcheance && t.echeance && !fait ? '<span class="c-rang-v">' + esc(t.echeance) + "</span>" : ""));
+        };
+      }
+      if (faites === ts.length) {
+        if (mode === "soir") return null;    // le soir, rien n'attend : la case disparaît
+        return '<span class="c-moyen">Tout est fait</span><span class="c-sous c-ellipse">' +
+          pluriel(faites, "tâche cochée", "tâches cochées") + " aujourd’hui</span>";
+      }
+      if (large) {
+        return '<span class="c-sous c-ellipse">' + faites + " sur " + ts.length + " faite" + (faites > 1 ? "s" : "") +
+          (reportees ? " · " + pluriel(reportees, "reportée", "reportées") : "") + "</span>" +
+          '<div class="c-colonnes">' + liste(ts, 8, ligneTache(true)) + "</div>";
+      }
+      if (ts.length === 1) {
+        var t1 = ts[0], sous = [];
+        if (t1.echeance) sous.push(esc(t1.echeance));
+        if (t1.reportee) sous.push('<span class="c-reportee">reportée</span>');
+        return '<span class="c-moyen">' + esc(t1.titre) + "</span>" + (sous.length ? '<span class="c-sous c-ellipse">' + sous.join(" · ") + "</span>" : "");
+      }
+      return liste(ts, conf.max_taches || 5, ligneTache(false));
+    }
+    if (id === "prochaine_echeance") {
+      var av = el.map(function (e) { return { quoi: e.quoi, date: e.date, j: joursAvant(e.date) }; })
+        .filter(function (e) { return e.j >= 0; }).sort(function (a, b) { return a.j - b.j; });
+      if (!av.length) return null;
+      var p0 = av[0];
+      h.push('<span class="c-grand">' + (p0.j === 0 ? "Aujourd’hui" : p0.j === 1 ? "Demain" : "Dans " + p0.j + " jours") + "</span>");
+      h.push('<span class="c-sous c-ellipse">' + esc(p0.quoi) + " · " + esc(dateLongue(p0.date)) + "</span>");
+      av.slice(1, 3).forEach(function (e) {
+        h.push(rang(e.quoi, false, '<span class="c-rang-v">' + (e.j === 0 ? "aujourd’hui" : e.j === 1 ? "demain" : "dans " + e.j + "&nbsp;j") + "</span>", false));
+      });
+      return h.join("");
+    }
+    if (id === "rappels") {
+      if (!el.length) return null;
+      if (el.length === 1) return '<span class="c-moyen">' + esc(el[0].texte) + "</span>" + (el[0].quand ? '<span class="c-texte">' + esc(el[0].quand) + "</span>" : "");
+      return liste(el, 3, function (e) { return '<div class="c-ligne"><b>' + esc(e.texte) + "</b>" + (e.quand ? "<span>" + esc(e.quand) + "</span>" : "") + "</div>"; });
+    }
+    if (id === "focus_jour") {
+      if (!x.texte) return null;
+      h.push('<span class="c-focus' + (x.fait ? " fait" : "") + '">' + esc(x.texte) + "</span>");
+      if (x.fait) h.push(rang(x.fait_a ? "Fait à " + x.fait_a : "Fait", true));
+      else if (x.detail) h.push('<span class="c-sous c-ellipse">' + esc(x.detail) + "</span>");
+      return h.join("");
+    }
+    if (id === "sante_jour") {
+      if (x.kcal == null) return null;
+      var cible = x.kcal_cible || 2000;
+      h.push('<span class="c-grand">' + nombre(x.kcal) + "<small>sur " + nombre(cible) + " kcal</small></span>");
+      h.push('<div class="c-barre"><i style="width:' + Math.max(0, Math.min(100, Math.round(x.kcal / cible * 100))) + '%"></i></div>');
+      if (x.proteines_g != null)
+        h.push(rang("Protéines", false, '<span class="c-rang-v">' + nombre(x.proteines_g) + (x.proteines_cible_g ? " sur " + nombre(x.proteines_cible_g) : "") + "&nbsp;g</span>", false));
+      if (x.seance) {
+        var s = x.seance;
+        h.push(rang(s.libelle || "Séance", false, s.faite ? '<span class="c-rang-v ok">faite</span>' :
+          '<span class="c-rang-v">' + (s.heure ? "prévue à " + esc(s.heure) : "prévue") + "</span>", false));
+      }
+      return h.join("");
+    }
+    if (id === "checklist") {
+      if (!el.length) return null;
+      var faits = el.filter(function (e) { return e.fait; }), afaire = el.filter(function (e) { return !e.fait; });
+      var compte = esc(x.nom || "Liste") + " · " + faits.length + " sur " + el.length;
+      if (!afaire.length) return '<span class="c-moyen">Tout est prêt</span><span class="c-sous c-ellipse">' + compte + "</span>";
+      return '<span class="c-sous c-ellipse">' + compte + "</span>" +
+        liste(afaire.concat(faits), 4, function (e) { return rang(e.texte, e.fait); });
+    }
+    if (id === "temps_libre") {
+      if (!el.length) return null;
+      var a = el[0], sousT = [capitale(a.type)];
+      if (a.duree) sousT.push(a.duree);
+      if (a.liste) sousT.push("ta liste « " + a.liste + " »");
+      h.push('<span class="c-moyen">' + esc(a.titre) + "</span>");
+      h.push('<span class="c-sous c-ellipse">' + esc(sousT.join(" · ")) + "</span>");
+      if (el[1]) h.push('<div class="c-rang"><span class="c-rang-v">Sinon</span><span class="c-rang-t">' + esc(el[1].titre) +
+        '</span><span class="c-rang-v">' + esc(el[1].type) + "</span></div>");
+      return h.join("");
+    }
+    if (id === "habitudes") {
+      if (!el.length) return null;
+      return liste(el, 5, function (e) {
+        return rang(e.nom, e.fait, e.serie_jours > 0 ? '<span class="c-rang-v">' + ic("flamme", 20) + e.serie_jours + "&nbsp;j</span>" : "");
+      });
+    }
+    if (id === "progression_objectif") {
+      if (x.cible == null || x.actuel == null) return null;
+      var dep = x.depart || 0, u = x.unite || "";
+      var pct = x.cible === dep ? (x.actuel >= x.cible ? 100 : 0) : Math.round((x.actuel - dep) / (x.cible - dep) * 100);
+      pct = Math.max(0, Math.min(100, pct));
+      var atteint = pct >= 100, reste = Math.abs(x.cible - x.actuel);
+      var detail = atteint ? "objectif atteint" : "reste " + avecUnite(reste, u);
+      var barre = '<div class="c-barre"><i style="width:' + pct + '%"></i></div>';
+      var echelle = '<div class="c-echelle"><span>départ ' + esc(avecUnite(dep, u)) + "</span><span>cible " + esc(avecUnite(x.cible, u)) + "</span></div>";
+      if (large) return '<div class="c-tete"><span class="c-moyen">' + esc(x.nom || "") + '</span><span class="c-grand">' + pct + "&nbsp;%</span></div>" +
+        '<span class="c-sous c-ellipse">' + esc(avecUnite(x.actuel, u) + " sur " + avecUnite(x.cible, u) + " · " + detail) + "</span>" + barre + echelle;
+      return (x.nom ? '<span class="c-moyen">' + esc(x.nom) + "</span>" : "") +
+        '<span class="c-grand">' + pct + "&nbsp;%<small>" + esc(detail) + "</small></span>" + barre + echelle;
+    }
+    if (id === "messages_a_traiter") {
+      if (!el.length) return null;
+      return liste(el, 3, function (e) {
+        return '<div class="c-msg">' + ic(e.canal === "courriel" ? "courriel" : "bulle", 22) + '<div class="c-ligne"><b>' + esc(e.qui) + "</b>" +
+          (e.quoi ? "<span>" + esc(e.quoi) + "</span>" : "") + "</div></div>";
+      });
+    }
+    if (id === "projet_en_cours") {
+      if (!x.nom) return null;
+      h.push('<span class="c-moyen">' + esc(x.nom) + "</span>");
+      if (x.termine) { h.push(rang("Projet terminé", true)); return h.join(""); }
+      if (x.etape) h.push('<div class="c-ligne"><span>En cours' + (x.numero ? " · étape " + x.numero + (x.total ? " sur " + x.total : "") : "") +
+        "</span><b>" + esc(x.etape) + "</b></div>");
+      if (x.suivante) h.push('<div class="c-ligne"><span>Ensuite</span><b>' + esc(x.suivante) + "</b></div>");
+      return h.join("");
+    }
+    return null;
+  }
 
   function tenueRepli(m) {
     var t = m.heures_jour || {}, pluie = (t.pluie_max_pct || 0) >= 40, min = t.min;
@@ -315,11 +500,11 @@
     return h.join("");
   }
 
-  function caseModule(mod, d, mode, choisi) {
-    var corps = corpsModule(mod, d, mode);
+  function caseModule(mod, d, mode, choisi, large, conf) {
+    var corps = MUSE[mod.id] ? corpsMuse(mod.id, (d.muse || {})[mod.id], mode, large, conf) : corpsModule(mod, d, mode);
     if (!corps) return null;
     var t = TITRES[mod.id] || ["etoile", mod.id], nom = mod.id === "courriels" && mode === "soir" ? t[2] : t[1];
-    return '<section class="case"><h2><span>' + ic(t[0], 20) + esc(nom) + "</span>" + (choisi ? '<small title="choisi par Claude">' + ic("etincelle", 20) + "</small>" : "") + '</h2><div class="c-corps">' + corps + "</div></section>";
+    return '<section class="case' + (large ? " large" : "") + '"><h2><span>' + ic(t[0], 20) + esc(nom) + "</span>" + (choisi ? '<small title="choisi par Claude">' + ic("etincelle", 20) + "</small>" : "") + '</h2><div class="c-corps">' + corps + "</div></section>";
   }
 
   function caseMaison(d) {
@@ -340,20 +525,45 @@
     return '<section class="case maison">' + h.join("") + "</section>";
   }
 
+  function sansEspaces(s) { return String(s || "").toLowerCase().replace(/\s+/g, ""); }
+
   function rendreCases(e, mode) {
     var d = e.donnees, r = e.resume, cases = [];
-    // Les modules de Claude d'abord, puis les modules de repli du serveur (remplis avec les données seules) :
-    // un module qui ne rend rien laisse sa place au suivant, pour garder deux cases.
-    var modules = ((r && r.modules) || []).concat((e.repli || []).map(function (id) { return { id: id, repli: true }; }));
-    var vus = {};
+    var conf = e.modules || { ordre: [], larges: [], max_taches: 5 }, ordre = conf.ordre || [];
+    var muse = d.muse || {};
+    // Ordre : les modules de Muse qui ont des données (dans l'ordre de [modules]), puis ceux de Claude (s'ils sont
+    // encore dans la liste), puis les modules de repli du serveur. Un module qui ne rend rien laisse sa place au
+    // suivant, pour garder deux cases. Un module large, s'il arrive en premier, occupe 2 colonnes et reste seul.
+    var modules = ordre.filter(function (id) { return MUSE[id] && muse[id]; }).map(function (id) { return { id: id, muse: true }; })
+      .concat(((r && r.modules) || []).filter(function (m) { return !ordre.length || ordre.indexOf(m.id) >= 0; }))
+      .concat((e.repli || []).map(function (id) { return { id: id, repli: true }; }));
+    var vus = {}, exclus = {}, large = false, sansExpediteurs = {};
     modules.forEach(function (mod) {
-      if (cases.length >= 2 || vus[mod.id]) return;
-      var c = caseModule(mod, d, mode, !!r && !mod.repli);
-      if (c) { cases.push(c); vus[mod.id] = true; }
+      if (large || cases.length >= 2 || vus[mod.id] || exclus[mod.id]) return;
+      if (mod.id === "courriels" && Object.keys(sansExpediteurs).length) {
+        // Un expéditeur déjà dans « Messages à traiter » est retiré des courriels (casse et espaces ignorées).
+        var garder = function (c) { return !sansExpediteurs[sansEspaces(c.expediteur)]; };
+        var dd = d.courriels ? Object.assign({}, d, { courriels: Object.assign({}, d.courriels,
+          { importants_par_defaut: (d.courriels.importants_par_defaut || []).filter(garder) }) }) : d;
+        var avant = (mod.elements || []).length;
+        mod = Object.assign({}, mod, { elements: (mod.elements || []).filter(garder) });
+        if (avant && !mod.elements.length) return;     // tous déjà dans Messages à traiter : la case laisse sa place
+        var cc = caseModule(mod, dd, mode, !!r && !mod.repli, false, conf);
+        if (cc) { cases.push(cc); vus.courriels = true; }
+        return;
+      }
+      var estLarge = cases.length === 0 && (conf.larges || []).indexOf(mod.id) >= 0;
+      var c = caseModule(mod, d, mode, mod.muse || (!!r && !mod.repli), estLarge, conf);
+      if (!c) return;
+      cases.push(c); vus[mod.id] = true; large = estLarge;
+      // Recoupements : Temps libre remplace Idée de soirée et Musique ce cycle-là.
+      if (mod.id === "temps_libre") { exclus.idee_soiree = true; exclus.musique = true; }
+      if (mod.id === "messages_a_traiter") (muse.messages_a_traiter.elements || []).forEach(function (m) { sansExpediteurs[sansEspaces(m.qui)] = true; });
     });
     cases.push(caseMaison(d));
     var conteneur = $("j-cases");
-    conteneur.className = "cases" + (cases.length === 2 ? " deux" : cases.length === 1 ? " une" : "");
+    // Avec une case large, la grille garde ses 3 colonnes : la case large prend les 2 premières, Maison la 3e.
+    conteneur.className = "cases" + (large ? "" : cases.length === 2 ? " deux" : cases.length === 1 ? " une" : "");
     conteneur.innerHTML = cases.join("");
     ajusterCases();
   }
@@ -364,8 +574,10 @@
     var corps = document.querySelectorAll(".c-corps");
     for (var i = 0; i < corps.length; i++) {
       var c = corps[i], enfants = c.children, j;
-      var titre = c.querySelector(".c-grand, .c-moyen, .c-demain");
-      if (titre) {
+      // Chaque grande ligne (Santé et Objectif en ont deux), pas seulement la première.
+      var titres = c.querySelectorAll(".c-grand, .c-moyen, .c-demain");
+      for (var k = 0; k < titres.length; k++) {
+        var titre = titres[k];
         titre.style.fontSize = "";
         var t = parseFloat(getComputedStyle(titre).fontSize);
         while (titre.scrollWidth > titre.clientWidth + 1 && t > 26) { t -= 1; titre.style.fontSize = t + "px"; }

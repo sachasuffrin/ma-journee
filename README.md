@@ -40,6 +40,9 @@ B et C sont la même page (`?mode=matin` ou `?mode=soir`) ; sans mode, le serveu
   soir, sa lettre du matin), pour ne pas se répéter, ainsi que les morceaux, soupers et idées de soirée proposés les
   7 derniers jours (`~/ma-journee/etat/suggestions.json`), pour proposer autre chose. Il sait aussi quelles sources
   n'ont pas pu être lues, pour ne pas annoncer « aucun courriel » quand Gmail ne répond pas.
+- **Muse remplit 11 autres modules** (tâches, échéances, rappels, focus, santé, checklist, temps libre, habitudes,
+  objectif, messages, projet) en envoyant leur contenu au serveur (voir « Modules de Muse » plus bas). Claude ne les
+  voit pas et ne les écrit jamais ; un envoi de Muse s'affiche en moins d'une minute, sans génération.
 - **Si Claude ne répond pas** (limite atteinte, jeton expiré, réseau), la page affiche quand même les données
   (prochain événement, courriels importants par défaut) avec « Résumé indisponible », et l'erreur est notée dans
   `~/ma-journee/journal/generation.log` sur le serveur.
@@ -88,6 +91,9 @@ ssh -t sacha@192.168.6.7 nano ~/ma-journee/reglages.toml
 | | `avance_matin_min = 30` | génération du matin, X min avant le réveil |
 | | `modele = "haiku"`, `effort = "low"` | modèle et effort de Claude (`sonnet`, `medium`… pour des textes plus soignés, plus coûteux) |
 | | `max_par_jour = 16` | limite de générations par jour |
+| `[modules]` | `matin = […]`, `soir = […]` | modules affichables, dans l'ordre de préférence (voir « Ajouter ou retirer un module ») |
+| | `larges = ["taches", "focus_jour", "progression_objectif"]` | modules qui prennent 2 colonnes quand ils arrivent en premier (ils sont alors seuls à côté de Maison) |
+| | `max_taches_affichees = 5` | places de la case Tâches normale (la version large en a 8) |
 | `[collectes]` | `recyclage = ["jeudi"]`… | jours de collecte (`recyclage_reference = "AAAA-MM-JJ"` pour une collecte aux deux semaines) |
 | `[trajet]` | `mode = "pied"`, `vitesse_kmh = 5`, `marge_depart_min = 10` | calcul de l'heure de départ |
 | | `lieu_habituel` | lieu utilisé pour un cours (sigle de cours ou numéro de local) : Polytechnique |
@@ -100,7 +106,27 @@ L’économiseur d’écran (30 s) se règle sur la télé : Paramètres → Sys
 
 ### Ajouter ou retirer un module
 
-Les modules candidats sont dans le code, à deux endroits (dossier `serveur/` de ce dossier) :
+**Retirer un module ou changer l'ordre** : section `[modules]` de `~/ma-journee/reglages.toml`, sans redéployer ni
+redémarrer (relue à chaque génération et à chaque affichage) :
+
+```toml
+[modules]
+matin = ["courriels", "depart", "tenue", "anniversaires", "dates", "taches", "focus_jour"]
+soir = ["musique", "demain", "coucher", "absence", "courriels", "reste_soiree", "souper", "colis",
+        "preparer_demain", "idee_soiree", "dates", "taches", "temps_libre"]
+larges = ["taches", "focus_jour", "progression_objectif"]
+max_taches_affichees = 5
+```
+
+- Claude ne choisit que parmi ses modules présents dans la liste, dans cet ordre ; les modules de repli suivent aussi
+  cet ordre. Un module absent de la liste n'est plus jamais affiché.
+- Les modules de Muse présents dans la liste et qui ont des données passent **avant** ceux de Claude, dans l'ordre de
+  la liste. Deux cases à côté de Maison, une seule si la première est large.
+- Un identifiant inconnu ou en double est ignoré (ligne WARNING dans le journal du service). Une liste vide reprend
+  la liste par défaut. Sans section `[modules]` : tous les modules de Claude, puis les 11 modules de Muse
+  (`temps_libre` le soir seulement).
+
+**Ajouter un module de Claude** : dans le code, à deux endroits (dossier `serveur/` de ce dossier) :
 
 1. `majournee/generation.py`, dictionnaire `MODULES` : une ligne par module, avec la phrase qui explique à Claude
    quand le choisir, pour le matin et pour le soir. Pour **retirer** un module, supprimez sa ligne.
@@ -115,10 +141,42 @@ Puis envoyez le code sur le serveur :
 sh setup/deployer.sh
 ```
 
+Puis ajoutez son identifiant aux listes de `[modules]` si elles sont réglées.
+
 Les jours calmes, Claude choisit **tenue + départ** le matin et **musique + demain** le soir. Si un module manque
-(Claude n'a pas répondu, ou un module ne peut rien afficher), la page complète avec les modules de repli de `REPLI`
-dans `generation.py`, qui se remplissent avec les données seules : tenue, départ, courriels, dates, anniversaires le
-matin ; demain, coucher, absence, dates, courriels le soir.
+(Claude n'a pas répondu, ou un module ne peut rien afficher), la page complète avec les modules de repli, qui se
+remplissent avec les données seules : courriels, départ, tenue, anniversaires, dates le matin ; demain, coucher,
+absence, courriels, dates le soir (`REPLI` dans `generation.py`, dans l'ordre de la liste `[modules]`).
+
+### Modules de Muse
+
+Muse (l'agent personnel de Sacha) envoie le contenu complet d'un module ; chaque envoi **remplace** le fichier
+`~/ma-journee/etat/<module>.json` sur le serveur. Pour vider un module, Muse envoie une liste vide.
+
+```
+POST http://192.168.6.7:8765/api/etat/<module>      (alias : POST /api/taches pour le module taches)
+En-têtes : X-Majournee-Token: <jeton>   Content-Type: application/json
+Corps    : le JSON du module, 64 Ko au plus
+```
+
+- Le jeton est la valeur de `MAJOURNEE_PUSH_TOKEN` dans `~/ma-journee/.env` (à ajouter soi-même ; sans cette clé,
+  tout envoi est refusé). Seul cet envoi demande un jeton ; la lecture (`/api/ecran`, champ `donnees.muse`) n'en
+  demande pas, comme le reste de la page.
+- Réponses : **200** le fichier tel qu'il est enregistré (normalisé), **401** jeton absent ou faux (sans détail),
+  **404** module inconnu (ou tâche inconnue pour un envoi partiel), **400** JSON illisible ou date invalide,
+  **413** plus de 64 Ko.
+- **Modules du jour** (`taches`, `prochaine_echeance`, `rappels`, `focus_jour`, `sante_jour`, `temps_libre`,
+  `habitudes`, `messages_a_traiter`) : champ `"date"` obligatoire, égal à aujourd'hui (heure de Montréal) ; ils
+  disparaissent le lendemain. **Modules persistants** (`checklist`, `progression_objectif`, `projet_en_cours`) : sans
+  date, ils restent jusqu'au prochain envoi.
+- Tâches : titre coupé à 60 caractères avec « … », priorité 1, 2 ou 3, statut `a_faire` ou `faite`. Cocher une
+  seule tâche : `{"id": "…", "statut": "faite"}`. **Report** : au premier accès du jour, le serveur reprend tout seul
+  les tâches non faites du dernier jour (`reportee: true`, `reportee_de` = date d'origine, `genere_par:
+  "serveur-report"`) et retire les faites. Le soir, la case Tâches disparaît quand tout est fait.
+- Recoupements : Temps libre remplace Idée de soirée et Musique ; une personne de Messages à traiter est retirée de
+  la case Courriels (casse et espaces ignorées).
+- Les données de Muse ne vont jamais à Claude : ni dans la consigne, ni dans la signature (un envoi ne déclenche pas
+  de génération), ni dans `etat/suggestions.json`.
 
 ## Relancer un résumé
 
@@ -127,6 +185,11 @@ curl -X POST "http://192.168.6.7:8765/api/generer?mode=auto"
 ```
 
 `mode=matin` ou `mode=soir` pour forcer un écran. Cela compte comme une génération.
+
+**Mode test** (temporaire) : une section `[test]` dans `reglages.toml` avec `actif = true` met le planificateur en
+pause (`planificateur_pause = true`), lève la limite du jour (`max_par_jour = 0`, illimité) et impose
+`delai_generations_s` secondes entre la fin d'une génération manuelle et la suivante. Remettre `actif = false` (ou
+retirer la section) rend le rythme normal : rien d'autre ne change.
 
 ## Tester une autre heure
 
@@ -177,7 +240,7 @@ Vérifier que tout répond : `ssh sacha@192.168.6.7 'cd ~/ma-journee/app && ~/ma
 
 | Où | Quoi |
 |---|---|
-| `serveur/majournee/` | le service : `collecte.py` (toutes les données), `sources/` (une source par fichier), `generation.py` (Claude), `planificateur.py` (quand Claude travaille), `app.py` (le service web) |
+| `serveur/majournee/` | le service : `collecte.py` (toutes les données), `sources/` (une source par fichier), `generation.py` (Claude), `planificateur.py` (quand Claude travaille), `muse.py` (modules de Muse : formats, report des tâches), `app.py` (le service web) |
 | `serveur/web/` | la page de la télé (HTML, CSS, JavaScript, polices Outfit et Fraunces sous licence OFL) |
 | `serveur/majournee/installer_ha.py`, `automatisations.py` | créent les réglages et les automatisations de Home Assistant (relançables sans doublon) |
 | `serveur/systemd/majournee.service` | le service systemd |
@@ -185,7 +248,7 @@ Vérifier que tout répond : `ssh sacha@192.168.6.7 'cd ~/ma-journee/app && ~/ma
 | `setup/` | scripts : déploiement, installation du service, saisie des secrets |
 | `design/` | les maquettes A, B, C |
 | `donnees/` | fichiers Info-collectes de la Ville de Montréal |
-| `~/ma-journee/` (serveur) | `.env`, `reglages.toml`, `app/` (copie du code), `venv/`, `etat/` (derniers résumés, suggestions des 7 derniers jours), `journal/` |
+| `~/ma-journee/` (serveur) | `.env`, `reglages.toml`, `app/` (copie du code), `venv/`, `etat/` (derniers résumés, suggestions des 7 derniers jours, modules de Muse), `journal/` |
 
 Mettre à jour le serveur après une modification : `sh setup/deployer.sh` (le service redémarre tout seul).
 Recompiler l'appli télé : dans `android/`, `JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew assembleDebug`, puis

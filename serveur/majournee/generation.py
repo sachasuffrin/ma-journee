@@ -18,6 +18,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from . import muse
 from .config import RACINE, charger
 
 log = logging.getLogger("majournee.generation")
@@ -49,10 +50,59 @@ MODULES = {
         "dates": "Dates spéciales à venir (seulement si la liste n'est pas vide).",
     },
 }
-# Modules de repli, dans l'ordre : seulement ceux que la page sait remplir avec les données seules (sans texte de
-# Claude). Servent à valider() pour compléter, et à la page quand il n'y a pas de résumé ou qu'un module ne rend rien.
+# Modules de repli possibles : seulement ceux que la page sait remplir avec les données seules (sans texte de
+# Claude). Leur ordre réel suit la liste configurée (configuration()). Servent à valider() pour compléter, et à la
+# page quand il n'y a pas de résumé ou qu'un module ne rend rien.
 REPLI = {"matin": ["tenue", "depart", "courriels", "dates", "anniversaires"],
          "soir": ["demain", "coucher", "absence", "dates", "courriels"]}
+# Section [modules] de reglages.toml, quand elle est absente : les modules de Claude, puis ceux de Muse.
+DEFAUT_ORDRE = {"matin": list(MODULES["matin"]) + [m for m in muse.IDS if m != "temps_libre"],
+                "soir": list(MODULES["soir"]) + list(muse.IDS)}
+DEFAUT_LARGES = ["taches", "focus_jour", "progression_objectif"]
+DEFAUT_MAX_TACHES = 5
+_avertis: set = set()
+
+
+def _avertir(message: str):
+    """Un WARNING par problème de réglage (la configuration est relue à chaque collecte : pas de répétition)."""
+    if message not in _avertis:
+        _avertis.add(message)
+        log.warning(message)
+
+
+def configuration(mode: str) -> dict:
+    """La section [modules] de reglages.toml, relue à chaque appel (reglages.toml est relu quand il change).
+    ordre : modules affichables dans l'ordre de préférence (Claude et Muse) ; haiku : ceux que Claude peut choisir,
+    dans cet ordre ; repli : modules de repli dans cet ordre ; larges ; max_taches (case normale)."""
+    sec = charger().reglages.get("modules") or {}
+    connus = set(MODULES[mode]) | set(muse.IDS)
+    brut = sec.get(mode)
+    if brut is None:
+        ordre = list(DEFAUT_ORDRE[mode])
+    else:
+        ordre = []
+        for x in brut if isinstance(brut, list) else []:
+            if not isinstance(x, str) or x not in connus:
+                _avertir(f"[modules] {mode} : identifiant inconnu ignoré : {str(x)[:40]}")
+            elif x in ordre:
+                _avertir(f"[modules] {mode} : doublon ignoré : {x}")
+            else:
+                ordre.append(x)
+        if not ordre:
+            _avertir(f"[modules] {mode} : liste vide, liste par défaut utilisée")
+            ordre = list(DEFAUT_ORDRE[mode])
+        elif not any(x in MODULES[mode] for x in ordre):
+            _avertir(f"[modules] {mode} : aucun module de Claude, modules de Claude par défaut ajoutés")
+            ordre += list(MODULES[mode])
+    larges = sec.get("larges", DEFAUT_LARGES)
+    larges = [x for x in larges if isinstance(x, str)] if isinstance(larges, list) else DEFAUT_LARGES
+    n = sec.get("max_taches_affichees", DEFAUT_MAX_TACHES)
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        _avertir("[modules] max_taches_affichees : entier positif attendu, 5 utilisé")
+        n = DEFAUT_MAX_TACHES
+    haiku = [x for x in ordre if x in MODULES[mode]]
+    return {"ordre": ordre, "haiku": haiku, "repli": [x for x in haiku if x in REPLI[mode]],
+            "larges": larges, "max_taches": n}
 # Suggestions gardées quelques jours, pour que Claude ne propose pas toujours le même morceau ou le même souper.
 SUGGESTIONS = ("musique", "souper", "idee_soiree")
 JOURS_SUGGESTIONS = 7
@@ -62,7 +112,7 @@ def _schema(mode: str) -> dict:
     module = {
         "type": "object",
         "properties": {
-            "id": {"type": "string", "enum": list(MODULES[mode])},
+            "id": {"type": "string", "enum": configuration(mode)["haiku"]},
             "titre": {"type": "string", "description": "Grande ligne du module (22 caractères max)."},
             "texte": {"type": "string", "description": "Une ou deux phrases courtes (120 caractères max)."},
             "artiste": {"type": "string", "description": "Seulement pour musique."},
@@ -72,7 +122,8 @@ def _schema(mode: str) -> dict:
         },
         "required": ["id", "titre", "texte"],
     }
-    props = {"lettre": {"type": "string"}, "modules": {"type": "array", "items": module, "minItems": 2, "maxItems": 2}}
+    n = min(2, len(module["properties"]["id"]["enum"]))
+    props = {"lettre": {"type": "string"}, "modules": {"type": "array", "items": module, "minItems": n, "maxItems": 2}}
     if mode == "matin":
         props["phrase_ecran_a"] = {"type": "string"}
     return {"type": "object", "properties": props, "required": list(props)}
@@ -143,16 +194,19 @@ def _consigne_memoire(m: dict) -> str:
 
 def _consigne(mode: str, d: dict, actuels: list | None = None, varier: bool = False, memoire: dict | None = None) -> str:
     prenom = d.get("prenom") or "la personne"
-    liste = "\n".join(f"- {k} : {v}" for k, v in MODULES[mode].items())
+    haiku = configuration(mode)["haiku"]
+    liste = "\n".join(f"- {k} : {MODULES[mode][k]}" for k in haiku)
     if mode == "matin":
         textes = (
             f"1. phrase_ecran_a : UNE phrase (130 caractères max) pour l'écran vu depuis le lit : l'essentiel du jour + un conseil tenue.\n"
             f"2. lettre : 2 à 3 phrases (330 caractères max) à {prenom} sur sa journée, chaleureuses et concrètes.")
-        repli = "les jours calmes, prends tenue et depart (depart seulement si un départ est calculé)"
+        repli = "les jours calmes, prends tenue et depart (depart seulement si un départ est calculé)" \
+            if {"tenue", "depart"} <= set(haiku) else "les jours calmes, prends les premiers de la liste"
     else:
         textes = (f"1. lettre : 2 à 3 phrases (330 caractères max) : ce qui reste de la journée et la préparation de demain. "
                   f"Si un coucher conseillé est fourni, mentionne-le.")
-        repli = "les jours calmes, prends musique et demain"
+        repli = "les jours calmes, prends musique et demain" if {"musique", "demain"} <= set(haiku) \
+            else "les jours calmes, prends les premiers de la liste"
     return f"""Tu écris les textes de l'écran « Ma journée » affiché sur la télé de {prenom}, à Montréal, le {mode}.
 Réponds UNIQUEMENT par le JSON demandé. Écris en français du Québec, au tutoiement, avec un ton calme et chaleureux. Pas d'emoji.
 N'invente aucun fait : heures, événements, températures, courriels et collectes viennent uniquement des DONNÉES ci-dessous.
@@ -246,11 +300,12 @@ def _court(s, n):
 def valider(mode: str, res: dict, d: dict) -> dict:
     """Garde seulement ce qui est permis et réel ; complète avec les modules de repli si besoin."""
     dispo = _disponibles(mode, d)
+    conf = configuration(mode)
     noms = {m["expediteur"] for m in ((d.get("courriels") or {}).get("non_lus") or [])}
     modules, vus = [], set()
     for m in res.get("modules") or []:
         mid = m.get("id")
-        if mid not in MODULES[mode] or mid not in dispo or mid in vus:
+        if mid not in conf["haiku"] or mid not in dispo or mid in vus:
             continue
         propre = {"id": mid, "titre": _court(m.get("titre"), 30), "texte": _court(m.get("texte"), 150)}
         if mid == "musique":
@@ -264,10 +319,10 @@ def valider(mode: str, res: dict, d: dict) -> dict:
                 continue
         modules.append(propre)
         vus.add(mid)
-    for mid in REPLI[mode]:
+    for mid in conf["repli"]:
         if len(modules) >= 2:
             break
-        if mid in dispo and mid in MODULES[mode] and mid not in vus:
+        if mid in dispo and mid not in vus:
             modules.append({"id": mid, "titre": "", "texte": "", "repli": True})
             vus.add(mid)
     sortie = {"lettre": _court(res.get("lettre"), 380), "modules": modules[:2]}

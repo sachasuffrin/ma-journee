@@ -9,6 +9,7 @@ import sys
 from datetime import datetime, timedelta
 
 from .config import charger
+from . import muse
 from .sources import agenda, calendrier, courriels, maison, meteo, trajet
 
 log = logging.getLogger("majournee")
@@ -72,6 +73,8 @@ def collecter(mode: str, maintenant: datetime | None = None) -> dict:
             reveil = datetime.combine(demain, reveil_demain, cfg.tz)
             coucher = reveil - timedelta(hours=s.get("heures", 8), minutes=s.get("marge_avant_reveil_min", 15))
             donnees["coucher_conseille"] = coucher.replace(minute=coucher.minute - coucher.minute % 5).isoformat()
+    # Modules de Muse (fichiers d'état) : servis à la page tels quels ; Claude ne les reçoit pas.
+    donnees["muse"] = _essayer(erreurs, "muse", muse.lire_tout, maintenant.date()) or {m: None for m in muse.IDS}
     donnees["erreurs"] = erreurs
     return donnees
 

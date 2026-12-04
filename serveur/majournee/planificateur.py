@@ -12,6 +12,10 @@ Claude ne travaille que lorsque Sacha est à la maison, entre l'heure de réveil
       mêmes, la prochaine demande attend encore 2 h).
 - au moins 20 min entre deux générations, 16 par jour au plus (comptées dans le journal des générations, donc aussi
   après un redémarrage) ; en cas d'échec, nouvel essai 15 min plus tard.
+
+Mode test (section [test] de reglages.toml, actif = true seulement pendant un test) : le planificateur se met en
+pause, max_par_jour du test remplace le budget (0 = illimité), et POST /api/generer attend la fin de la génération
+précédente plus delai_generations_s avant d'en accepter une autre. Les constantes ci-dessous ne changent pas.
 """
 import logging
 import threading
@@ -30,7 +34,28 @@ APRES_ECHEC = timedelta(minutes=15)
 MODULES_FIGES = timedelta(hours=2)
 RETOUR_SI_PLUS_VIEUX = timedelta(hours=1)
 _en_cours: set = set()
-_etat = {"dernier_suivi": None, "dernier_echec": None, "present": None}
+_etat = {"dernier_suivi": None, "dernier_echec": None, "present": None, "fin_derniere": None}
+
+
+def _test() -> dict | None:
+    """La section [test] si elle est active, sinon None."""
+    t = charger().reglages.get("test") or {}
+    return t if t.get("actif") is True else None
+
+
+def attente_test() -> str | None:
+    """Mode test : une génération à la fois, et delai_generations_s entre la fin de l'une et le début de la suivante."""
+    t = _test()
+    if not t:
+        return None
+    if _en_cours:
+        return "mode test : une génération est déjà en cours"
+    fin, delai = _etat["fin_derniere"], t.get("delai_generations_s", 5)
+    if fin:
+        reste = delai - (time.monotonic() - fin)
+        if reste > 0:
+            return f"mode test : attendre encore {reste:.0f} s"
+    return None
 
 
 def genere_le(mode: str) -> datetime | None:
@@ -61,6 +86,7 @@ def lancer(mode: str, raison: str, actuels: list | None = None, varier: bool = F
             if not r.get("ok"):
                 _etat["dernier_echec"] = datetime.now(charger().tz)
         finally:
+            _etat["fin_derniere"] = time.monotonic()
             _en_cours.discard(mode)
 
     threading.Thread(target=tache, daemon=True, name=f"generation-{mode}").start()
@@ -84,7 +110,9 @@ def _a_la_maison() -> bool:
 
 def _budget(maintenant: datetime) -> bool:
     """Générations du jour comptées dans le journal : le compte survit à un redémarrage du service."""
-    return generation.nombre_du_jour(maintenant.date()) < charger().reglages.get("generation", {}).get("max_par_jour", 16)
+    t = _test()
+    maximum = t.get("max_par_jour", 0) if t else charger().reglages.get("generation", {}).get("max_par_jour", 16)
+    return maximum == 0 and t is not None or generation.nombre_du_jour(maintenant.date()) < maximum
 
 
 def _premiere_du_matin(maintenant: datetime) -> bool:
@@ -96,6 +124,9 @@ def _premiere_du_matin(maintenant: datetime) -> bool:
 
 
 def _tour():
+    t = _test()
+    if t and t.get("planificateur_pause", True):
+        return                      # mode test : rien de généré tout seul, pour ne pas écraser les essais
     cfg = charger()
     maintenant = datetime.now(cfg.tz)
     if _etat["dernier_suivi"] and maintenant - _etat["dernier_suivi"] < SUIVI_TOUTES and not _premiere_du_matin(maintenant):

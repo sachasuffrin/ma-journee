@@ -1,4 +1,6 @@
 """Service web de Ma journée. Écoute seulement sur l'adresse du réseau local (voir le service systemd)."""
+import hmac
+import json
 import logging
 import threading
 import time
@@ -6,10 +8,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import collecte, generation, planificateur, presence
+from . import collecte, generation, muse, planificateur, presence
 from .config import charger
 from .sources import maison
 
@@ -163,11 +166,14 @@ def ecran(mode: str = "auto", ou: str = "navigateur", heure: str | None = None, 
     if mode == "auto":
         mode = planificateur.mode_du_moment(simule)
     d = collecte.collecter(_mode(mode), simule) if simule else _donnees(_mode(mode))
+    d = {**d, "muse": muse.lire_tout()}     # toujours frais : un envoi de Muse se voit au prochain chargement
     # Simulation avec apercu_claude=1 : Claude écrit un texte d'essai pour l'heure simulée (rien n'est enregistré).
     r = generation.apercu(mode, d) if simule and apercu_claude else generation.lire(mode)
     du_jour = bool(r and r.get("ok") and r.get("genere_a", "")[:10] == d["maintenant"][:10])
+    conf = generation.configuration(mode)
     return {"mode": mode, "donnees": d, "resume": r if du_jour else None, "resume_indisponible": not du_jour,
-            "repli": generation.REPLI[mode]}
+            "repli": conf["repli"],
+            "modules": {"ordre": conf["ordre"], "larges": conf["larges"], "max_taches": conf["max_taches"]}}
 
 
 @app.post("/api/generer")
@@ -182,9 +188,56 @@ def generer(mode: str = "auto", si_plus_vieux_que_min: int | None = None):
         deja = planificateur.genere_le(mode)
         if deja and datetime.now(charger().tz) - deja < timedelta(minutes=si_plus_vieux_que_min):
             return {"lance": False, "raison": "résumé récent", "genere_a": deja.isoformat()}
+    if attente := planificateur.attente_test():
+        return {"lance": False, "raison": attente}
     _cache.pop(mode, None)
     lance = planificateur.lancer(mode, "manuelle")
     return {"lance": lance, "raison": None if lance else "génération déjà en cours"}
+
+
+def _jeton_valide(requete: Request) -> bool:
+    attendu = charger()["MAJOURNEE_PUSH_TOKEN"]
+    recu = requete.headers.get("x-majournee-token", "")
+    if not attendu:
+        generation._avertir("MAJOURNEE_PUSH_TOKEN absent de .env : tout envoi de Muse est refusé")
+        return False
+    return hmac.compare_digest(recu.encode(), attendu.encode())
+
+
+@app.post("/api/etat/{mid}")
+async def pousser(mid: str, requete: Request):
+    """Muse remplace le contenu d'un module (voir muse.py). Jeton dans l'en-tête X-Majournee-Token.
+    401 sans jeton valide (sans détail), 404 module inconnu, 413 plus de 64 Ko, 400 JSON illisible ou date invalide."""
+    if not _jeton_valide(requete):
+        return JSONResponse({"detail": "non autorisé"}, status_code=401)
+    if mid not in muse.IDS:
+        return JSONResponse({"detail": "module inconnu"}, status_code=404)
+    longueur = requete.headers.get("content-length", "")
+    if longueur.isdigit() and int(longueur) > muse.TAILLE_MAX:
+        return JSONResponse({"detail": "contenu trop gros"}, status_code=413)
+    corps = b""
+    async for morceau in requete.stream():
+        corps += morceau
+        if len(corps) > muse.TAILLE_MAX:
+            return JSONResponse({"detail": "contenu trop gros"}, status_code=413)
+    try:
+        x = json.loads(corps)
+    except (ValueError, UnicodeDecodeError):
+        return JSONResponse({"detail": "JSON illisible"}, status_code=400)
+    try:
+        enregistre = muse.enregistrer(mid, x)
+    except muse.Invalide as e:
+        return JSONResponse({"detail": str(e)}, status_code=400)
+    except muse.Inconnu as e:
+        return JSONResponse({"detail": str(e)}, status_code=404)
+    logging.getLogger("majournee").info("état %s reçu de Muse", mid)
+    return enregistre
+
+
+@app.post("/api/taches")
+async def pousser_taches(requete: Request):
+    """Alias de POST /api/etat/taches."""
+    return await pousser("taches", requete)
 
 
 # La page de la télé (index.html, style.css, app.js, polices) : déclarée en dernier pour ne pas masquer /api.

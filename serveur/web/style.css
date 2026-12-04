@@ -131,3 +131,38 @@ body { color: var(--texte); font-family: "Outfit", system-ui, sans-serif; -webki
 .m-lecture small { font-size: 20px; color: var(--doux); text-transform: uppercase; letter-spacing: 0.04em; }
 .m-lecture b { font-size: 22px; font-weight: 500; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .m-lecture b.rien { color: var(--doux); }
+
+/* ---------- Modules de Muse (design/nouveaux-modules.html, nouveaux-modules-spec.md §5.2) ---------- */
+/* Une ligne de liste sur une seule ligne : icône 22 px, texte qui se coupe, valeur ou marqueur à droite. */
+.c-rang { display: flex; align-items: center; gap: 12px; font-size: 20px; line-height: normal; flex: none; min-width: 0; }
+.c-rang > .ic { color: var(--doux); }
+.c-rang-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-rang-v { flex: none; white-space: nowrap; color: var(--doux); display: flex; align-items: center; gap: 6px; }
+.c-rang.fait > .ic { color: var(--accent); }
+.c-rang.fait .c-rang-t { color: var(--doux); }
+.c-reportee { flex: none; white-space: nowrap; color: var(--accent); font-weight: 500; }
+.c-rang-v.ok { color: var(--accent); }
+/* « + 3 autres » : la dernière place d'une liste trop longue. */
+.c-plus { flex: none; font-size: 20px; color: var(--doux); white-space: nowrap; }
+/* Ligne de message : icône de canal + bloc .c-ligne. */
+.c-msg { display: flex; align-items: flex-start; gap: 12px; flex: none; min-width: 0; }
+.c-msg > .ic { color: var(--doux); margin-top: 2px; }
+.c-msg > .c-ligne { flex: 1; min-width: 0; }
+/* Sous-texte sur une seule ligne. */
+.c-ellipse { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+/* Unité ou complément dans une grande ligne : « 1 240 sur 2 000 kcal ». */
+.c-grand small, .c-moyen small { font-size: 21px; font-weight: 400; color: var(--detail); margin-left: 10px; }
+/* Barre de progression : fond --trait, remplissage --accent, jamais de couleur d'alerte. */
+.c-barre { height: 10px; border-radius: 999px; background: var(--trait); overflow: hidden; flex: none; }
+.c-barre > i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.c-echelle { display: flex; justify-content: space-between; gap: 12px; font-size: 20px; color: var(--doux); flex: none; white-space: nowrap; }
+/* La chose du jour en grand : 2 lignes au plus. */
+.c-focus { font-size: 34px; font-weight: 500; line-height: 1.15; flex: none; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.c-focus.fait { color: var(--doux); }
+/* Version large : 2 colonnes sur 3, la case Maison garde la 3e. */
+.case.large { grid-column: span 2; }
+.case.large .c-focus { font-size: 48px; line-height: 1.1; }
+/* Version large : nom et pourcentage sur la même rangée. */
+.c-tete { display: flex; align-items: baseline; gap: 24px; flex: none; min-width: 0; }
+.c-tete > .c-moyen { flex: 1; min-width: 0; }
+.c-colonnes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); grid-auto-flow: column; column-gap: 32px; row-gap: 10px; flex: none; }

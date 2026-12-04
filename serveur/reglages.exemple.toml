@@ -29,6 +29,27 @@ modele = "haiku"                     # haiku (le plus économe), sonnet ou opus
 effort = "low"                       # low (le plus économe), medium, high
 max_par_jour = 16                    # générations Claude par jour au plus (au moins 20 min entre deux)
 
+[modules]
+# Modules affichables, dans l'ordre de préférence. Claude choisit parmi les siens (courriels, depart…) dans cet ordre ;
+# les modules de Muse (taches, rappels…) qui ont des données passent avant, dans l'ordre de la liste.
+# Identifiant inconnu ou doublon : ignoré (WARNING dans le journal). Liste vide ou absente : liste par défaut.
+matin = ["courriels", "depart", "tenue", "anniversaires", "dates",
+         "taches", "prochaine_echeance", "rappels", "focus_jour", "sante_jour", "checklist", "habitudes",
+         "progression_objectif", "messages_a_traiter", "projet_en_cours"]
+soir = ["musique", "demain", "coucher", "absence", "courriels", "reste_soiree", "souper", "colis", "preparer_demain",
+        "idee_soiree", "dates",
+        "taches", "prochaine_echeance", "rappels", "focus_jour", "sante_jour", "checklist", "temps_libre", "habitudes",
+        "progression_objectif", "messages_a_traiter", "projet_en_cours"]
+larges = ["taches", "focus_jour", "progression_objectif"]   # 2 colonnes s'ils arrivent en premier (seuls ce cycle-là)
+max_taches_affichees = 5                                    # places de la case Tâches normale (8 en large)
+
+# [test]
+# Mode test temporaire : actif = true seulement pendant un test, puis false (ou retirer la section).
+# actif = false
+# planificateur_pause = true         # aucune génération automatique pendant le test
+# max_par_jour = 0                   # 0 = illimité pendant le test
+# delai_generations_s = 5            # entre la fin d'une génération manuelle et la suivante
+
 [presence]
 # Présence par le Wi-Fi (presence.py) : adresse réservée pour l'iPhone dans le routeur.
 # Laisser vide pour garder la personne Home Assistant.
