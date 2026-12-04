@@ -195,6 +195,33 @@ def generer(mode: str = "auto", si_plus_vieux_que_min: int | None = None):
     return {"lance": lance, "raison": None if lance else "génération déjà en cours"}
 
 
+# La machine de Muse sur le tailnet de Sacha. Tailscale garantit cette adresse (WireGuard) : aucun autre appareil ne
+# peut l'utiliser. Le jeton de Muse ne peut pas passer par le tunnel Tailscale (son remplacement ne s'y fait pas).
+MUSE_TAILSCALE = "100.67.98.1"
+
+
+def _par_le_relais(requete: Request) -> str | None:
+    """L'adresse Tailscale d'origine, seulement si la requête vient du relais « tailscale serve » qui tourne sur ce
+    serveur (connexion depuis le serveur lui-même). Un appareil du réseau local ne peut pas se faire passer pour lui :
+    son adresse X-Forwarded-For est ignorée. Le relais ajoute l'adresse réelle en dernier."""
+    pair = requete.client.host if requete.client else ""
+    local = (requete.scope.get("server") or ("",))[0]
+    if pair not in ("127.0.0.1", "::1", local):
+        return None
+    transmise = requete.headers.get("x-forwarded-for", "")
+    return transmise.split(",")[-1].strip() or None if transmise else None
+
+
+def _autorise(requete: Request) -> str | None:
+    """Moyen d'authentification d'un envoi de Muse, ou None : la machine de Muse par le relais Tailscale, ou le jeton."""
+    origine = _par_le_relais(requete)
+    if origine == MUSE_TAILSCALE:
+        return f"tailscale {origine}"
+    if _jeton_valide(requete):
+        return f"jeton, adresse {origine or (requete.client.host if requete.client else '?')}"
+    return None
+
+
 def _jeton_valide(requete: Request) -> bool:
     attendu = charger()["MAJOURNEE_PUSH_TOKEN"]
     recu = requete.headers.get("x-majournee-token", "")
@@ -208,7 +235,8 @@ def _jeton_valide(requete: Request) -> bool:
 async def pousser(mid: str, requete: Request):
     """Muse remplace le contenu d'un module (voir muse.py). Jeton dans l'en-tête X-Majournee-Token.
     401 sans jeton valide (sans détail), 404 module inconnu, 413 plus de 64 Ko, 400 JSON illisible ou date invalide."""
-    if not _jeton_valide(requete):
+    moyen = _autorise(requete)
+    if not moyen:
         return JSONResponse({"detail": "non autorisé"}, status_code=401)
     if mid not in muse.IDS:
         return JSONResponse({"detail": "module inconnu"}, status_code=404)
@@ -230,7 +258,7 @@ async def pousser(mid: str, requete: Request):
         return JSONResponse({"detail": str(e)}, status_code=400)
     except muse.Inconnu as e:
         return JSONResponse({"detail": str(e)}, status_code=404)
-    logging.getLogger("majournee").info("état %s reçu de Muse", mid)
+    logging.getLogger("majournee").info("état %s reçu de Muse (%s)", mid, moyen)   # jamais le jeton
     return enregistre
 
 
